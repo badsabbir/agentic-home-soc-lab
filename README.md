@@ -1,4 +1,4 @@
-# Agentic SOC & Purple-Team Lab
+﻿# Agentic SOC & Purple-Team Lab
 
 A home lab that detects simulated attacks, triages them with a local AI and lets a human isolate the compromised host from Discord.
 
@@ -28,7 +28,7 @@ Host: laptop, 32 GB RAM, VMware Workstation. Lab network `soc-lab` (VMnet2, host
 
 ## Status
 
-- [ ] Phase 1: VM setup and lab network
+- [x] Phase 1: VM setup and lab network
 - [ ] Phase 2: Splunk + Sysmon + Suricata
 - [ ] Phase 3: AI middleware (FastAPI + Ollama + RAG)
 - [ ] Phase 4: DFIR-IRIS + Discord bot + isolation
