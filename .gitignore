@@ -1,0 +1,44 @@
+# ===== Secrets: never upload =====
+.env
+*.env
+.env.*
+!.env.example
+*.lic
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+config.local.*
+*token*
+*credentials*
+
+# ===== VM and large files =====
+*.vmdk
+*.vmx
+*.vmsd
+*.vmem
+*.nvram
+*.iso
+*.ova
+*.ovf
+*.zip
+*.7z
+
+# ===== Splunk / tool data =====
+*.evtx
+*.pcap
+*.pcapng
+eve.json
+
+# ===== Python =====
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# ===== Logs and OS junk =====
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
