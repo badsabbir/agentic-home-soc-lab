@@ -29,7 +29,7 @@ Host: laptop, 32 GB RAM, VMware Workstation. Lab network `soc-lab` (VMnet2, host
 ## Status
 
 - [x] Phase 1: VM setup and lab network
-- [ ] Phase 2: Splunk + Sysmon + Suricata
+- [ ] Phase 2: Splunk + Sysmon + Suricata (in progress: Splunk ready)
 - [ ] Phase 3: AI middleware (FastAPI + Ollama + RAG)
 - [ ] Phase 4: DFIR-IRIS + Discord bot + isolation
 - [ ] Phase 5: Caldera campaigns + weekly detection-gap loop
