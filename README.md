@@ -1,58 +1,152 @@
-﻿# Agentic SOC & Purple-Team Lab
+# Home Security Operations Lab
 
-A home lab that detects simulated attacks, triages them with a local AI and lets a human isolate the compromised host from Discord.
+A small "security team in a box" that runs on one laptop. It **watches** a computer, **notices** when something suspicious happens, **explains** what it found with a local AI and lets a **human decide** whether to cut the computer off the network.
 
-## How it works
+I built it to learn the work of a **SOC analyst** (the people in a Security Operations Center who watch for attacks and respond to them).
 
-1. **Simulate** attacks with Atomic Red Team and MITRE Caldera
-2. **Collect** logs with Sysmon (endpoint) and Suricata (network)
-3. **Detect** with Splunk correlation rules that fire a webhook
-4. **Enrich** in a FastAPI app: asset criticality and offline IOC lookups
-5. **Triage** with a local LLM (Ollama) that reads only local playbooks
-6. **Track** the incident as a DFIR-IRIS case
-7. **Respond** from a Discord card: a human clicks Isolate or Dismiss
+---
 
-The AI only writes triage notes. It can never trigger containment by itself.
+## The idea in one picture
 
-## Lab layout
+Think of a shop with security cameras:
 
-| VM | OS | Lab IP | Role |
-| --- | --- | --- | --- |
-| Windows target | Windows Server 2022 | 192.168.50.10 | Sysmon, Splunk forwarder, Atomic Red Team |
-| AI & Middleware | Ubuntu Server 24.04 | 192.168.50.20 | FastAPI, Ollama, Suricata |
-| SIEM | Ubuntu Server 24.04 | 192.168.50.30 | Splunk Enterprise |
-| Case & Bot | Ubuntu Server 24.04 | 192.168.50.40 | DFIR-IRIS, Discord bot |
-| Kali | Kali Linux | 192.168.50.50 | MITRE Caldera |
+- **Cameras** record everything that happens → in this lab: **Sysmon** and **Suricata**
+- **A control room** collects all the camera footage in one place → **Splunk**
+- **An alarm** goes off when the footage shows something suspicious → **detection rules** in Splunk
+- **An assistant** writes a short report about the alarm → **a local AI**
+- **A logbook** keeps a record of every incident → **DFIR-IRIS**
+- **A guard** gets a message on their phone and decides what to do → **Discord**, with an **Isolate** button
+- **A practice burglar** tests whether the alarms really work → **Atomic Red Team** and **Caldera**
 
-Host: laptop, 32 GB RAM, VMware Workstation. Lab network `soc-lab` (VMnet2, host-only) is isolated from the home network.
+```mermaid
+flowchart LR
+    A[Practice attacks] --> B[Windows computer<br/>with Sysmon]
+    B --> C[Splunk<br/>collects and searches logs]
+    C -->|alarm| D[Small app<br/>adds context]
+    D <--> E[Local AI<br/>writes the report]
+    D --> F[DFIR-IRIS<br/>incident logbook]
+    D --> G[Discord message]
+    G -->|a person clicks Isolate| H[Computer cut off<br/>from the network]
+```
 
-## Status
+**Safety rule:** the AI only writes reports. It can **never** press the Isolate button itself. A person always decides.
 
-- [x] Phase 1: VM setup and lab network
-- [ ] Phase 2: Splunk + Sysmon + Suricata (in progress: Splunk ready)
-- [ ] Phase 3: AI middleware (FastAPI + Ollama + RAG)
-- [ ] Phase 4: DFIR-IRIS + Discord bot + isolation
-- [ ] Phase 5: Caldera campaigns + weekly detection-gap loop
+---
 
-## Repo structure
+## What is finished
 
-| Folder | Contents |
+- [x] **Phase 1:** five virtual computers on their own private network
+- [ ] **Phase 2:** collecting logs (in progress)
+  - [x] Splunk installed and licensed
+  - [x] Sysmon recording activity on the Windows computer
+  - [x] Logs sent to Splunk automatically
+  - [ ] Suricata watching network traffic
+- [ ] **Phase 3:** the local AI that writes reports
+- [ ] **Phase 4:** the incident logbook and the Discord Isolate button
+- [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
+
+---
+
+## What you need to build it yourself
+
+**A computer** with:
+- **32 GB of memory (RAM).** The five virtual computers use about 26 GB together.
+- **About 400 GB of free disk space** (an external SSD works too)
+- A processor that can run virtual computers (almost every laptop from the last 8 years can)
+
+**Free software:**
+
+| Software | What it is | Where to get it |
+| --- | --- | --- |
+| VMware Workstation | Runs "virtual computers" inside your real one | broadcom.com (free for personal use) |
+| Ubuntu Server 24.04 | A free operating system, used for 3 virtual computers | ubuntu.com |
+| Windows 10 or 11 | The computer we watch and "attack" | Microsoft |
+| Kali Linux | A free operating system full of security testing tools | kali.org |
+| Splunk Enterprise | The control room that collects and searches logs | splunk.com (free developer license) |
+| Git | Saves your work and uploads it to GitHub | git-scm.com |
+
+**Free accounts:** splunk.com and GitHub. Later also Discord.
+
+---
+
+## How to build it (step by step)
+
+Each step has its own guide with every command explained in plain words.
+
+| Step | What you do | Guide |
+| --- | --- | --- |
+| 1 | Create the five virtual computers and their private network | [docs/01-vm-setup.md](docs/01-vm-setup.md) |
+| 2 | Install Splunk, Sysmon and the log forwarder | [docs/02-splunk-sysmon.md](docs/02-splunk-sysmon.md) |
+| 3 | The local AI | coming soon |
+| 4 | Incident logbook and Discord | coming soon |
+| 5 | Practice attacks | coming soon |
+
+The guides also list **what went wrong and how I fixed it**, because that is where most of the learning happened.
+
+---
+
+## The five virtual computers
+
+A **virtual computer** (virtual machine, or VM) is a complete computer that runs as a program inside your real one. If you break it, you restore a saved copy (a **snapshot**) in seconds.
+
+| Name | Job | Address on the lab network |
+| --- | --- | --- |
+| win-target | The Windows computer we watch and test attacks on | 192.168.50.10 |
+| ai-mw | Runs the local AI and the small app between Splunk and the AI | 192.168.50.20 |
+| siem | Runs Splunk, the control room | 192.168.50.30 |
+| case-bot | Runs the incident logbook and the Discord bot | 192.168.50.40 |
+| soc-attacker | Kali Linux, plays the attacker | 192.168.50.50 |
+
+All five sit on a **private network** (`192.168.50.x`) that your home devices cannot see. Each one also has a second connection used only to download updates.
+
+---
+
+## What is in this repository
+
+| Folder | What is inside |
 | --- | --- |
-| `docs/` | Build guides, one file per phase |
-| `detections/` | Splunk SPL rules, one file per MITRE ATT&CK technique |
-| `playbooks/` | Markdown runbooks the local AI uses for triage |
-| `middleware/` | FastAPI webhook and triage code |
-| `bot/` | Discord bot code |
-| `tests/` | Atomic Red Team results: technique, rule, detected yes/no |
-| `screenshots/` | Evidence (tokens and secrets blurred) |
+| `docs/` | The build guides, one per step |
+| `configs/` | The exact settings files the lab uses (Sysmon rules, forwarder settings) |
+| `detections/` | The alarm rules for Splunk, one per attack technique (coming soon) |
+| `playbooks/` | Short instructions the AI reads when it writes a report (coming soon) |
+| `middleware/` | The small app between Splunk and the AI (coming soon) |
+| `bot/` | The Discord bot (coming soon) |
+| `tests/` | Results of the practice attacks: was each one caught? (coming soon) |
+| `screenshots/` | Pictures of the lab working |
 
-## Detection coverage
+---
 
-| ATT&CK ID | Technique | Rule | Tested | Detected |
-| --- | --- | --- | --- | --- |
-| | | | | |
+## Which attacks the lab can catch
 
-## Security notes
+Each attack technique has a code from **MITRE ATT&CK**, a free public list of the methods real attackers use.
 
-- Secrets live in `.env` (see `.env.example`) and are never committed.
-- All VMs use NAT + an isolated host-only network. No bridged adapters.
+| Code | What the attacker does | Caught? |
+| --- | --- | --- |
+| T1033 | Checks which user account they are logged in as (`whoami`) | Yes, recorded by Sysmon and visible in Splunk |
+
+More rows get added as each practice attack is tested.
+
+---
+
+## Safety and privacy
+
+- **Keep the lab on its private network.** Never connect the virtual computers directly to your home network (VMware's "Bridged" setting). Practice attacks should stay inside the lab.
+- **Never use your personal accounts inside the lab.** Some practice attacks steal saved passwords on purpose. The lab uses its own local accounts instead.
+- **Passwords and keys never go in this repository.** They live in a private `.env` file that Git is told to ignore (see `.env.example` for the list of settings, without real values).
+
+---
+
+## Words used in this project
+
+| Word | Plain meaning |
+| --- | --- |
+| SOC | Security Operations Center: the team that watches for attacks and responds |
+| SIEM | The central system that collects logs from many computers and lets you search them. Here: Splunk |
+| Log | A computer's diary: a line written every time something happens |
+| Sysmon | A free Microsoft tool that writes a very detailed diary of what happens on Windows |
+| Forwarder | A small program that sends a computer's logs to Splunk |
+| Index | A labelled storage box inside Splunk, for one type of log |
+| Detection rule | A saved search that raises an alarm when it finds something suspicious |
+| MITRE ATT&CK | A public catalogue of attacker techniques, each with a code like T1033 |
+| Snapshot | A saved copy of a virtual computer you can go back to |
+| Least privilege | Giving each account only the rights it really needs, nothing more |
