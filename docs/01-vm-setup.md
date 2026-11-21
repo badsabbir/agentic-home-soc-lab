@@ -37,3 +37,11 @@ _Write what went wrong and how you fixed it here. Interviewers love this part._
 - Kali eth0 had no connection and no internet: created a DHCP connection for eth0, made eth1 the static lab connection.
 - Windows Test-Connection gave 'lack of resources': target VM (SIEM) was powered off. Plain ping gives clearer errors.
 - Laptop protected from the lab with a Windows Firewall block rule on the VMnet2 adapter, verified with nc (ports 445/135 timed out).
+
+### 2026-11-21: SSH on the Windows target
+
+- OpenSSH Server was not installed (no `sshd` service). Installed with `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` in an **admin** PowerShell (a normal one fails with "requires elevation").
+- `sshd` set to start automatically; firewall rule `OpenSSH-Server-In-TCP` limited to `192.168.50.0/24`.
+- Default SSH shell set to PowerShell (registry `HKLM:\SOFTWARE\OpenSSH\DefaultShell`).
+- Login: see the labadmin note below (shortcut `ssh win`).
+- `badsa` is a Microsoft-account login with only a PIN, so SSH could not use it (`net user` failed with system error 8646). Created a local admin `labadmin` for the lab instead: `ssh labadmin@192.168.50.10`. Reason: credential-dumping tests must never touch a real personal account.
