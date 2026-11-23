@@ -1,0 +1,53 @@
+Host siem
+    HostName 192.168.50.30
+    User sabbir
+
+Host ai
+    HostName 192.168.50.20
+    User sabbir
+
+Host bot
+    HostName 192.168.50.40
+    User sabbir
+
+Host kali
+    HostName 192.168.50.50
+    User sabbir
+
+Host win10-vm
+    HostName 127.0.0.1
+    User vboxuser
+    Port 2223
+
+Host ubuntu-vm
+    HostName 127.0.0.1
+    User vboxuser
+    Port 2222
+
+Host pyweb-02
+    HostName 192.168.20.12
+    User hamilton
+
+Host lab-blueteam
+    HostName 192.168.20.12
+    User blueteam2
+
+Host ubuntu-remote
+    HostName 10.40.39.200
+    User blue
+
+Host host-56-101
+    HostName 192.168.56.101
+    User blue
+
+Host host-0-168
+    HostName 192.168.0.168
+    User blue
+
+Host host-2-36
+    HostName 10.16.2.36
+    User blue
+
+Host win
+    HostName 192.168.50.10
+    User labadmin
