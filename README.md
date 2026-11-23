@@ -1,6 +1,6 @@
-# Home Security Operations Lab
+# Agentic Home SOC Lab
 
-A small "security team in a box" that runs on one laptop. It **watches** a computer, **notices** when something suspicious happens, **explains** what it found with a local AI and lets a **human decide** whether to cut the computer off the network.
+**Agentic Home SOC Lab** is a small "security team in a box" that runs on one laptop. It **watches** a computer, **notices** when something suspicious happens, **explains** what it found with a local AI and lets a **human decide** whether to cut the computer off the network.
 
 I built it to learn the work of a **SOC analyst** (the people in a Security Operations Center who watch for attacks and respond to them).
 
@@ -122,7 +122,8 @@ Each attack technique has a code from **MITRE ATT&CK**, a free public list of th
 
 | Code | What the attacker does | Caught? |
 | --- | --- | --- |
-| T1033 | Checks which user account they are logged in as (`whoami`) | Yes, recorded by Sysmon and visible in Splunk |
+| T1033 | Checks which user accounts exist and who is logged in (`whoami`, `net user`, `wmic useraccount`) | Yes: automatic Splunk alert (Medium) when 2+ different tools run within 10 minutes. See [detection](detections/T1033-account-discovery-burst.md) |
+| T1059.001 | Runs hidden (encoded) PowerShell commands (`powershell -e ...`) | Yes: automatic Splunk alert (High), and PowerShell logs show the decoded code. See [detection](detections/T1059.001-encoded-powershell.md) |
 
 More rows get added as each practice attack is tested.
 
