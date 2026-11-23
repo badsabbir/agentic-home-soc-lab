@@ -1,4 +1,4 @@
-<Sysmon schemaversion="4.91">
+﻿<Sysmon schemaversion="4.91">
   <!--                       NOTICE : This is a modified version of Sysmon-Modular that is restructured to enhance                 -->
   <!--                        config layering and MITRE ATT&CK Technique mapping                                                   -->
   <!--                        for more information go to https://github.com/olafhartong/sysmon-modular/wiki                        -->
@@ -2116,6 +2116,7 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessCreate onmatch="include">
+        <OriginalFileName condition="is" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmic.exe</OriginalFileName>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features">sethc.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features">utilman.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features">osk.exe</ParentImage>
