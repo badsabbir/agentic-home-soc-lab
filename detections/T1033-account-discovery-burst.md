@@ -36,3 +36,44 @@ index=sysmon EventCode=1
 - **Fixed 10-minute boxes:** two tools at 18:29 and 18:31 fall in different boxes and are not counted together.
 - **Depends on Sysmon logging the tool.** Missing include rules = missed alerts (see WMIC above).
 - Does not yet look at the parent process (for example `whoami` started by Word or a web server should alert even alone).
+
+## Scheduled alert (Splunk)
+
+Saved 2026-11-23 as **T1033 Account discovery burst** (app: Search & Reporting, private).
+
+| Setting | Value |
+| --- | --- |
+| Schedule | Cron `*/10 * * * *` (every 10 minutes) |
+| Time range | Last 10 minutes |
+| Trigger | Number of results > 0, **for each result** |
+| Throttle | 30 minutes, by `host,User` |
+| Action | Add to Triggered Alerts, severity **Medium** (webhook to the AI app comes in Phase 3) |
+
+Scheduled version of the search (no `bin`, because each run already covers 10 minutes):
+
+```spl
+index=sysmon EventCode=1
+    (Image="*\\whoami.exe"
+     OR Image="*\\quser.exe"
+     OR Image="*\\qwinsta.exe"
+     OR ((Image="*\\net.exe" OR Image="*\\net1.exe") AND CommandLine="*user*")
+     OR (Image="*\\WMIC.exe" AND CommandLine="*useraccount*"))
+| eval tool=lower(replace(Image, "^.*\\\\", ""))
+| eval tool=if(tool="net1.exe", "net.exe", tool)
+| stats dc(tool) AS different_tools, values(tool) AS tools, values(CommandLine) AS commands, count, min(_time) AS first_seen, max(_time) AS last_seen BY host, User
+| where different_tools >= 2
+| convert ctime(first_seen) ctime(last_seen)
+```
+
+**First automatic trigger:** 2026-11-23 21:40 CET, Medium, per result.
+
+Health check (did the alert run, and what did it find?):
+
+```spl
+index=_internal sourcetype=scheduler savedsearch_name="T1033 Account discovery burst"
+| table _time, status, result_count, alert_actions
+```
+
+**Throttle risk:** an attacker who triggers one harmless-looking alert gets 30 quiet minutes on the same host and user. When investigating, always look at activity **after** the alert too.
+
+**Lesson:** twice "nothing showed up" because of Splunk filters (App: Home, Triggered Alerts filters), not missing data. Check filters and the time picker first.
