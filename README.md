@@ -41,9 +41,18 @@ flowchart LR
   - [x] Sysmon recording activity on the Windows computer
   - [x] Logs sent to Splunk automatically
   - [ ] Suricata watching network traffic
-- [ ] **Phase 3:** the local AI that writes reports
+- [ ] **Phase 3:** the local AI that writes reports (in progress)
+  - [x] Local AI installed (Ollama, model Llama 3.1 8B), reachable only from inside its own virtual computer
+  - [x] Tested: wrong from memory, correct when given the facts, says "Not in the facts" when it doesn't know
+  - [ ] Playbooks the AI reads for each alert
+  - [ ] Small app that receives Splunk alerts and asks the AI for a report
 - [ ] **Phase 4:** the incident logbook and the Discord Isolate button
 - [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
+- [ ] **Phase 6:** chat with the bot in Discord
+  - Ask questions like *"What else happened on win-target in the last hour?"*
+  - The app looks up the real answer in Splunk first, then the AI explains it in plain words
+  - Read-only: chat can never isolate a computer. That stays a button a person presses.
+  - Only the lab owner can use it, and answers stay short because they pass through Discord's servers
 
 ---
 
@@ -80,6 +89,7 @@ Each step has its own guide with every command explained in plain words.
 | 3 | The local AI | coming soon |
 | 4 | Incident logbook and Discord | coming soon |
 | 5 | Practice attacks | coming soon |
+| 6 | Chat with the bot | planned |
 
 The guides also list **what went wrong and how I fixed it**, because that is where most of the learning happened.
 
