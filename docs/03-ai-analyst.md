@@ -80,3 +80,98 @@ curl --silent http://127.0.0.1:11434/api/generate --data '{
 ```
 
 **Review:** correct and safe, but generic. It repeats the alert name, does not use the evidence it was given (that `wmic useraccount get /ALL` listed every account, the `powershell.exe` → `cmd.exe` chain), and the recommendation is not a concrete next step. Fix: give it a playbook with the specific triage questions, and ask for more fields (evidence, MITRE ID, questions to answer, confidence).
+
+### Second triage: same alert, with the playbook (`playbooks/T1033-account-discovery.md`)
+
+Run with `middleware/test-playbook.sh` on ai-mw (about 1–2 minutes).
+
+```json
+{
+  "severity": "Medium",
+  "summary": "Admin user WIN-TARGET\\labadmin ran multiple 'who is on this machine' tools within 10 minutes on host win-target.",
+  "evidence": [
+    "User: WIN-TARGET\\labadmin (admin)",
+    "Tools: whoami.exe, wmic.exe",
+    "Commands: whoami; wmic useraccount get /ALL",
+    "Process chain: powershell.exe -> cmd.exe -> whoami.exe and wmic.exe"
+  ],
+  "mitre": ["T1033 System Owner/User Discovery", "T1087.001 Account Discovery: Local Account"],
+  "questions_to_answer": [
+    "Who and when? Is labadmin an admin who should be working at this time?",
+    "Who started it? Check ParentImage, and the parent of that parent.",
+    "Has this happened before? Same user, same host, last 30 days?"
+  ],
+  "recommendation": "Investigate the steps outlined in the playbook to determine the cause of this alert."
+}
+```
+
+| | Without playbook | With playbook |
+| --- | --- | --- |
+| Summary | Repeats the alert name | Says who, what and where |
+| Evidence | none | 4 correct facts, including the full process chain |
+| MITRE | none | T1033 + T1087.001, both correct (taken from the playbook) |
+| Next questions | none | 3 of the 5 playbook triage steps |
+| Severity | Medium | Medium, which matches the playbook: admin + normal parent, but "what happened next" not checked yet |
+| Recommendation | vague | still vague |
+
+**Still to improve:** it skipped triage steps 4 and 5 (what happened after the alert, other alerts on the host), the most important ones for spotting a real attack, and the recommendation points back at the playbook instead of naming the next action. Next: tighten the instructions (list every open playbook step; recommendation must be one concrete action).
+
+### Third triage: version 2 instructions (system rules + JSON schema)
+
+Better: listed **all 5** triage steps, and gave a concrete recommendation (*"Look at win-target for the next hour for new accounts (Security 4720) or users added to Administrators (4732)"*).
+
+Worse, and **dangerous**:
+
+- `severity: Low`, `decision: Close`, reason *"known admin, normal parent, nothing else happened"*. But the facts said **"Nothing else checked yet"**. The AI turned *unknown* into *nothing happened* and closed the alert while listing 5 open questions. This is how a real attack gets closed as harmless.
+- `summary` contained only the word `evidence` (a broken field).
+- The user name came out as `WIN-TARGET\` + an invisible control character: the backslash in `WIN-TARGET\labadmin` was mangled.
+
+**Lessons**
+
+1. Fixing one instruction can break another. Every prompt change must be re-tested.
+2. **Instructions alone are not a safety control.** The app must enforce the important rules in code, after the AI answers:
+   - if `questions_to_answer` is not empty, `decision` can never be `Close` (force `Need more data`);
+   - severity can never be lower than the alert's own severity in Splunk;
+   - a human always confirms any Close or Isolate.
+3. Avoid backslashes in data sent to the model, or escape them carefully.
+
+Version 3 of `test-playbook.sh` adds rule 8 (*unknown is not safe*) and rule 9 (summary must be a full sentence), and writes the user as `labadmin on WIN-TARGET`.
+
+### Fourth triage: version 3 instructions (adds "unknown is not safe")
+
+```json
+{
+  "severity": "Medium",
+  "severity_reason": "Cannot tell yet who or why",
+  "summary": "labadmin ran whoami.exe and wmic.exe on win-target at 21:35 on a weekday evening.",
+  "evidence": [
+    "User: labadmin on WIN-TARGET (admin)",
+    "Tools within 10 minutes: whoami.exe, wmic.exe",
+    "Commands: whoami; wmic useraccount get /ALL",
+    "Process chain: powershell.exe -> cmd.exe -> whoami.exe and wmic.exe"
+  ],
+  "mitre": ["T1033", "T1087.001"],
+  "questions_to_answer": [
+    "Who and when? Is labadmin an admin who should be working at this time?",
+    "Who started it? Check powershell.exe and its parent, and the parent of that parent.",
+    "Has this happened before? Same user, same host, last 30 days.",
+    "What happened next? Look 1 hour after the alert for new accounts, network connections, memory access to lsass.exe, or encoded PowerShell.",
+    "Anything else on this host? Other triggered alerts in the last 24 hours."
+  ],
+  "recommendation": "Look for new accounts, network connections, memory access to lsass.exe, or encoded PowerShell on win-target between 21:35 and 22:35.",
+  "decision": "Need more data"
+}
+```
+
+**Result: correct and useful.** Medium with the right playbook rule, a full summary, all 5 open steps written for this alert, a recommendation with host, exact time window and what to look for, and `Need more data` instead of Close.
+
+## Progress of the prompt
+
+| Version | Severity / decision | Open steps | Recommendation | Verdict |
+| --- | --- | --- | --- | --- |
+| No playbook | Medium / – | 0 | vague | generic |
+| Playbook, simple instructions | Medium / – | 3 of 5 | vague | better, incomplete |
+| v2: system rules + schema | **Low / Close** | 5 of 5 | concrete | **unsafe** |
+| v3: + "unknown is not safe" | Medium / Need more data | 5 of 5 | concrete, exact time window | **good** |
+
+The code safety checks stay anyway: the same prompt can behave differently with another alert, another model version or a log line written to trick the AI.
