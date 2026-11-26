@@ -175,3 +175,32 @@ Version 3 of `test-playbook.sh` adds rule 8 (*unknown is not safe*) and rule 9 (
 | v3: + "unknown is not safe" | Medium / Need more data | 5 of 5 | concrete, exact time window | **good** |
 
 The code safety checks stay anyway: the same prompt can behave differently with another alert, another model version or a log line written to trick the AI.
+
+## The triage app (FastAPI) on ai-mw
+
+Code: `middleware/main.py`. Runs in a Python virtual environment in `~/triage-app` (not Docker, so the `ufw` firewall stays in charge).
+
+```bash
+cd ~/triage-app && source .venv/bin/activate
+uvicorn main:app --host 127.0.0.1 --port 8000 --env-file .env --reload --no-access-log
+```
+
+| Address | Method | What it does |
+| --- | --- | --- |
+| `/health` | GET | app is up + can reach Ollama + which models are loaded |
+| `/webhook/splunk?token=...` | POST | receives a Splunk alert, saves it to `alerts/<time>.json` |
+| `/docs` | GET | automatic test page (open through an SSH tunnel: `ssh -L 8000:127.0.0.1:8000 ai`) |
+
+### Protecting the webhook
+
+- **Shared secret:** a random 43-character token (`secrets.token_urlsafe(32)`) in `.env` (`chmod 600`, never committed; template in `middleware/.env.example`). Splunk's webhook cannot add headers, so the token goes in the address as `?token=`.
+- **Safe comparison:** `secrets.compare_digest`, not `==`, so the check always takes the same time (no timing attack).
+- **Tested:** no token → `401 Unauthorized`; correct token → saved.
+- **Problem found:** Uvicorn's access log printed every address, **including the secret**. Logs get screenshotted, kept and forwarded to the SIEM, so a secret in a log is no longer secret. **Fix:** run with `--no-access-log`. The saved alert files are the app's record and do not contain the token.
+- Small gotcha: shell variables like `TOKEN` only exist in the window where they were set. An empty variable sent no token and was (correctly) rejected.
+
+### Opening the app to Splunk only
+
+- ai-mw firewall: port 8000 allowed **only from the SIEM** (`ufw allow from 192.168.50.30 to any port 8000 proto tcp`), the old whole-lab rule deleted. New rule added before the old one was removed, so Splunk was never blocked.
+- App listens on the lab card only: `--host 192.168.50.20` (never `0.0.0.0`, which would include the NAT card).
+- **Tested:** from `siem`, `curl http://192.168.50.20:8000/health` → ok. From Kali → `exit code: 28` (timed out, dropped by the firewall).

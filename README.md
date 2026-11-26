@@ -48,7 +48,22 @@ flowchart LR
   - [ ] Small app that receives Splunk alerts and asks the AI for a report
 - [ ] **Phase 4:** the incident logbook and the Discord Isolate button
 - [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
-- [ ] **Phase 6:** chat with the bot in Discord
+- [ ] **Phase 6:** a custom SOC dashboard in Splunk
+  - Alerts per day by severity, top alerts, and which detections are too noisy
+  - Time to detect: from the attack to the alert
+  - AI decisions (Close, Escalate, Need more data) and how often the code safety rules had to overrule the AI
+  - Detection coverage: which MITRE ATT&CK techniques were tested, caught or missed
+  - Health: is every virtual computer still sending logs? A silent computer is suspicious
+  - The AI reports are sent back into Splunk so they can be charted next to the alerts
+  - A live logs panel: the latest events from every virtual computer, with filters for host, user and event type
+  - An IP lookup tab: every outside IP address the lab talked to, with the host, first and last time seen and number of connections
+    - A **Check** button next to each IP asks the triage app whether the address is known to be bad
+    - It checks my own local blocklist first (free public lists such as abuse.ch, saved in the lab database), so it works offline
+    - Then, only when I click, free online services: AbuseIPDB (1,000 checks a day) and VirusTotal (500 a day, 4 a minute, personal use only)
+    - Results are saved so the same IP isn't checked twice in a day, and the AI can use them as facts in its report
+    - Safety: private lab addresses (192.168.x.x, 10.x.x.x, 127.x.x.x) are never sent outside, and the API keys stay in `.env`, never in this repo
+  - Free space for my own custom panels, added over time as the lab grows
+- [ ] **Phase 7:** chat with the bot in Discord
   - Ask questions like *"What else happened on win-target in the last hour?"*
   - The app looks up the real answer in Splunk first, then the AI explains it in plain words
   - Read-only: chat can never isolate a computer. That stays a button a person presses.
@@ -89,7 +104,8 @@ Each step has its own guide with every command explained in plain words.
 | 3 | The local AI | coming soon |
 | 4 | Incident logbook and Discord | coming soon |
 | 5 | Practice attacks | coming soon |
-| 6 | Chat with the bot | planned |
+| 6 | Custom SOC dashboard | planned |
+| 7 | Chat with the bot | planned |
 
 The guides also list **what went wrong and how I fixed it**, because that is where most of the learning happened.
 
