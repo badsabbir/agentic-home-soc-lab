@@ -44,8 +44,10 @@ flowchart LR
 - [ ] **Phase 3:** the local AI that writes reports (in progress)
   - [x] Local AI installed (Ollama, model Llama 3.1 8B), reachable only from inside its own virtual computer
   - [x] Tested: wrong from memory, correct when given the facts, says "Not in the facts" when it doesn't know
-  - [ ] Playbooks the AI reads for each alert
-  - [ ] Small app that receives Splunk alerts and asks the AI for a report
+  - [ ] Playbooks the AI reads for each alert (T1033 and T1059.001 done)
+  - [x] Small app that receives Splunk alerts and asks the AI for a report
+  - [x] Runs as a service: starts by itself, and a small database (SQLite) makes sure no alert is lost when it restarts
+  - [x] **Live test passed (27 Nov 2026):** attack at 13:10, Splunk alert at 13:20, AI report at 13:23, with nobody touching anything
 - [ ] **Phase 4:** the incident logbook and the Discord Isolate button
 - [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
 - [ ] **Phase 6:** a custom SOC dashboard in Splunk
@@ -124,6 +126,18 @@ A **virtual computer** (virtual machine, or VM) is a complete computer that runs
 | soc-attacker | Kali Linux, plays the attacker | 192.168.50.50 |
 
 All five sit on a **private network** (`192.168.50.x`) that your home devices cannot see. Each one also has a second connection used only to download updates.
+
+---
+
+## Growing the lab later
+
+The lab is built so more victims and users can be added without rewriting any detection: alerts and playbooks work for any host name.
+
+1. **More victims on the same laptop (free):** turn off the virtual computers a test doesn't need, use **linked clones** (a copy that shares the original's disk, so it takes only a few GB) and **snapshots** (save a clean state, attack, roll back). Small Linux victims need only 1–2 GB of memory. New victims take the next free addresses (`192.168.50.11`, `.12`, ...) and get the same Sysmon and forwarder setup.
+2. **Real users with Active Directory:** add a Windows Server **domain controller** (the server that manages users and computers in a company, free 180-day evaluation) and join the victims to it. This makes company-style attacks testable, such as password guessing and new admin accounts, which are everyday SOC alerts.
+3. **More hardware when memory runs out:** move the lab to a used mini PC with 64 GB of memory running **Proxmox** (free software for running many virtual computers on a small home server).
+
+Plan: finish Phases 4 and 5 first, then Active Directory, then hardware only if memory becomes the limit.
 
 ---
 

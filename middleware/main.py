@@ -1,20 +1,26 @@
 """Agentic Home SOC Lab - triage app (runs on ai-mw).
 
-Step AI-15: Splunk webhook -> pick playbook -> ask the local AI -> apply code safety rules -> save report.
+Splunk webhook -> save alert + "waiting" row in SQLite -> worker picks it up ->
+playbook -> local AI -> code safety rules -> report file -> row "done" or "failed".
 
-Run (from ~/triage-app, with the venv active):
-    uvicorn main:app --host 192.168.50.20 --port 8000 --env-file .env --reload --no-access-log
+Step AI-20: the SQLite database means no alert is lost when the app stops in the
+middle of a triage. At startup, every alert still "waiting" or "running" is done again.
+
+Runs as a service (middleware/triage-app.service). By hand, from ~/triage-app with the venv active:
+    uvicorn main:app --host 192.168.50.20 --port 8000 --env-file .env --no-access-log
 """
 import json
 import os
+import queue
 import secrets
+import sqlite3
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
 import httpx
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-
-app = FastAPI(title="Agentic Home SOC Lab - triage app")
+from fastapi import FastAPI, HTTPException, Request
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 MODEL = "llama3.1:8b"
@@ -23,7 +29,9 @@ WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]  # from .env, never written in the
 ALERTS_DIR = Path("alerts")
 REPORTS_DIR = Path("reports")
 PLAYBOOKS_DIR = Path("playbooks")
-for folder in (ALERTS_DIR, REPORTS_DIR, PLAYBOOKS_DIR):
+DATA_DIR = Path("data")
+DB_FILE = DATA_DIR / "triage.db"
+for folder in (ALERTS_DIR, REPORTS_DIR, PLAYBOOKS_DIR, DATA_DIR):
     folder.mkdir(exist_ok=True)
 
 # Which playbook belongs to which Splunk alert, and the lowest severity the AI may give it.
@@ -62,32 +70,145 @@ REPORT_SCHEMA = {
 }
 
 
+# ---------------------------------------------------------------- database
+
+def now() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def db() -> sqlite3.Connection:
+    """Open the database. One short connection per job keeps threads simple and safe."""
+    connection = sqlite3.connect(DB_FILE, timeout=10)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def create_tables() -> None:
+    with db() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS alerts (
+                stamp       TEXT PRIMARY KEY,   -- same name as alerts/<stamp>.json and reports/<stamp>.json
+                alert_name  TEXT,
+                host        TEXT,
+                status      TEXT NOT NULL,      -- waiting, running, done, failed
+                received_at TEXT,
+                started_at  TEXT,
+                finished_at TEXT,
+                severity    TEXT,
+                decision    TEXT,
+                note        TEXT
+            )""")
+
+
+def set_status(stamp: str, status: str, **fields) -> None:
+    """Change an alert's status, plus any other columns given (severity=..., note=...)."""
+    fields["status"] = status
+    columns = ", ".join(f"{name} = ?" for name in fields)
+    with db() as connection:
+        connection.execute(f"UPDATE alerts SET {columns} WHERE stamp = ?", [*fields.values(), stamp])
+
+
+def import_old_alerts() -> None:
+    """One-time: put alert files saved before the database existed into it.
+    An alert that already has a report is 'done'; one without a report is 'waiting'."""
+    with db() as connection:
+        known = {row["stamp"] for row in connection.execute("SELECT stamp FROM alerts")}
+        for alert_file in sorted(ALERTS_DIR.glob("*.json")):
+            stamp = alert_file.stem
+            if stamp in known:
+                continue
+            try:
+                payload = json.loads(alert_file.read_text())
+            except json.JSONDecodeError:
+                payload = {}
+            done = (REPORTS_DIR / f"{stamp}.json").exists()
+            connection.execute(
+                "INSERT INTO alerts (stamp, alert_name, host, status, received_at, note) VALUES (?, ?, ?, ?, ?, ?)",
+                (stamp, payload.get("search_name", "unknown"), payload.get("result", {}).get("host"),
+                 "done" if done else "waiting", now(), "imported from alerts/ folder"))
+
+
+def unfinished_alerts() -> list:
+    """Alerts the app never finished: still waiting, or 'running' when the app was stopped."""
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT stamp FROM alerts WHERE status IN ('waiting', 'running') ORDER BY stamp")
+        return [row["stamp"] for row in rows]
+
+
+# ---------------------------------------------------------------- worker
+
+# One worker handles one alert at a time: the AI already uses all 4 CPU cores.
+work_queue: "queue.Queue[str]" = queue.Queue()
+
+
+def worker() -> None:
+    while True:
+        stamp = work_queue.get()
+        try:
+            triage_alert(stamp)
+        except Exception as error:  # never let one bad alert stop the worker
+            set_status(stamp, "failed", finished_at=now(), note=f"crash: {error}")
+        finally:
+            work_queue.task_done()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """At startup: prepare the database and pick up any unfinished alerts."""
+    create_tables()
+    import_old_alerts()
+    threading.Thread(target=worker, daemon=True).start()
+    for stamp in unfinished_alerts():
+        work_queue.put(stamp)
+    yield
+
+
+app = FastAPI(title="Agentic Home SOC Lab - triage app", lifespan=lifespan)
+
+
+# ---------------------------------------------------------------- web addresses
+
 @app.get("/health")
 def health():
-    """Is the app running, and can it reach the local AI?"""
+    """Is the app running, can it reach the local AI, and how many alerts are queued?"""
+    result = {"app": "ok", "queued": work_queue.qsize()}
     try:
         reply = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=5)
-        models = [m["name"] for m in reply.json().get("models", [])]
-        return {"app": "ok", "ollama": "ok", "models": models}
+        result["ollama"] = "ok"
+        result["models"] = [m["name"] for m in reply.json().get("models", [])]
     except httpx.HTTPError as error:
-        return {"app": "ok", "ollama": "unreachable", "error": str(error)}
+        result["ollama"] = "unreachable"
+        result["error"] = str(error)
+    return result
 
 
 @app.post("/webhook/splunk")
-async def splunk_webhook(request: Request, background: BackgroundTasks, token: str = ""):
-    """Receive an alert from Splunk, save it, and start the AI triage in the background."""
+async def splunk_webhook(request: Request, token: str = ""):
+    """Receive an alert from Splunk: save it, write a 'waiting' row, queue it."""
     if not secrets.compare_digest(token, WEBHOOK_SECRET):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     payload = await request.json()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    number = 2
+    while (ALERTS_DIR / f"{stamp}.json").exists():  # two alerts in the same second
+        stamp = f"{stamp.split('_')[0]}_{number}"
+        number += 1
     alert_file = ALERTS_DIR / f"{stamp}.json"
     alert_file.write_text(json.dumps(payload, indent=2))
 
-    # The AI takes 1-2 minutes: answer Splunk at once, do the slow work afterwards.
-    background.add_task(triage_alert, payload, stamp)
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO alerts (stamp, alert_name, host, status, received_at) VALUES (?, ?, ?, 'waiting', ?)",
+            (stamp, payload.get("search_name", "unknown"), payload.get("result", {}).get("host"), now()))
+
+    # The AI takes 2-3 minutes: answer Splunk at once, the worker does the slow part.
+    work_queue.put(stamp)
     return {"received": True, "alert": payload.get("search_name", "unknown"), "saved_as": str(alert_file)}
 
+
+# ---------------------------------------------------------------- triage
 
 def build_facts(payload: dict) -> str:
     """Turn the Splunk alert into plain 'name: value' lines for the AI."""
@@ -128,11 +249,14 @@ def apply_safety_rules(report: dict, min_severity: str) -> list:
     return changes
 
 
-def triage_alert(payload: dict, stamp: str) -> None:
-    """Background job: playbook -> AI -> safety rules -> report file."""
+def triage_alert(stamp: str) -> None:
+    """Worker job: alert file -> playbook -> AI -> safety rules -> report file -> database."""
+    set_status(stamp, "running", started_at=now())
+    payload = json.loads((ALERTS_DIR / f"{stamp}.json").read_text())
     alert_name = payload.get("search_name", "unknown")
     rule = ALERT_RULES.get(alert_name)
     report = {"alert": alert_name, "received": stamp, "host": payload.get("result", {}).get("host")}
+    status = "done"
 
     if rule is None or not (PLAYBOOKS_DIR / rule["playbook"]).exists():
         report["status"] = "no playbook for this alert: AI not asked"
@@ -147,6 +271,11 @@ def triage_alert(payload: dict, stamp: str) -> None:
         except (httpx.HTTPError, json.JSONDecodeError, KeyError, ValueError) as error:
             report["status"] = f"AI failed: {error}"
             report["decision"] = "Need more data"
+            status = "failed"
 
     report["finished"] = datetime.now().strftime("%Y%m%d-%H%M%S")
     (REPORTS_DIR / f"{stamp}.json").write_text(json.dumps(report, indent=2))
+    set_status(stamp, status, finished_at=now(),
+               severity=report.get("ai", {}).get("severity"),
+               decision=report.get("ai", {}).get("decision", report.get("decision")),
+               note=report["status"])

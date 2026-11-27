@@ -1,0 +1,32 @@
+# Agentic Home SOC Lab - triage app as a service on ai-mw
+# Install: sudo cp triage-app.service /etc/systemd/system/
+#          sudo systemctl daemon-reload
+#          sudo systemctl enable --now triage-app
+# Logs:    journalctl --unit triage-app --follow
+
+[Unit]
+Description=Agentic Home SOC Lab triage app (FastAPI)
+# Start after the network and the local AI are up
+Wants=network-online.target
+After=network-online.target ollama.service
+
+[Service]
+User=sabbir
+Group=sabbir
+WorkingDirectory=/home/sabbir/triage-app
+# The secret is read from .env (chmod 600); it is never written in this file
+EnvironmentFile=/home/sabbir/triage-app/.env
+ExecStart=/home/sabbir/triage-app/.venv/bin/uvicorn main:app --host 192.168.50.20 --port 8000 --no-access-log
+# If it crashes (or the lab network card is not ready yet at boot), try again after 5 seconds
+Restart=on-failure
+RestartSec=5
+
+# Safety: the app can only write in its own alerts/, reports/ and data/ (database) folders
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/sabbir/triage-app/alerts /home/sabbir/triage-app/reports /home/sabbir/triage-app/data
+
+[Install]
+WantedBy=multi-user.target

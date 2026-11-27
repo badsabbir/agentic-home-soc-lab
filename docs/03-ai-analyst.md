@@ -1,6 +1,6 @@
 # Phase 3: The local AI analyst
 
-## Status (2026-11-24)
+## Status (2026-11-27)
 
 | Step | Status |
 | --- | --- |
@@ -8,8 +8,10 @@
 | Ollama listens on `127.0.0.1:11434` only (not reachable from other VMs) | Done, checked with `ss -tlnp` |
 | Model `llama3.1:8b` (4.9 GB) downloaded | Done |
 | Hallucination and grounding tests | Done (below) |
-| FastAPI app that receives Splunk webhooks | Next |
-| Playbooks the AI reads | Next |
+| FastAPI app that receives Splunk webhooks and asks the AI | Done, live test passed |
+| Playbooks the AI reads | T1033 and T1059.001 done |
+| App runs as a service (starts at boot, restarts on crash) | Done, reboot test passed |
+| SQLite database: no alert lost on restart | Done, tested with a real restart |
 
 ## Install notes
 
@@ -182,7 +184,7 @@ Code: `middleware/main.py`. Runs in a Python virtual environment in `~/triage-ap
 
 ```bash
 cd ~/triage-app && source .venv/bin/activate
-uvicorn main:app --host 127.0.0.1 --port 8000 --env-file .env --reload --no-access-log
+uvicorn main:app --host 192.168.50.20 --port 8000 --env-file .env --no-access-log
 ```
 
 | Address | Method | What it does |
@@ -204,3 +206,111 @@ uvicorn main:app --host 127.0.0.1 --port 8000 --env-file .env --reload --no-acce
 - ai-mw firewall: port 8000 allowed **only from the SIEM** (`ufw allow from 192.168.50.30 to any port 8000 proto tcp`), the old whole-lab rule deleted. New rule added before the old one was removed, so Splunk was never blocked.
 - App listens on the lab card only: `--host 192.168.50.20` (never `0.0.0.0`, which would include the NAT card).
 - **Tested:** from `siem`, `curl http://192.168.50.20:8000/health` → ok. From Kali → `exit code: 28` (timed out, dropped by the firewall).
+
+### Problem: "no report appeared"
+
+- After replaying an alert, `reports/` stayed empty for a few minutes, so the app looked broken.
+- **Check:** ran the triage job in the foreground (`python -c "... main.triage_alert(p, 'manual1')"`). It finished with a good report, so the code was fine.
+- **Real cause:** the AI needs about 2–3 minutes on the laptop CPU (`top` showed `llama-server` at about 400% CPU, all 4 cores). An earlier replay *had* written its report, 3 minutes later. We looked too early.
+- **Also fixed:** `--reload` (a file watcher that restarts the app when code changes) used about 38% CPU all the time because it scanned the whole folder, including `.venv`. The app now runs **without `--reload`**; after changing `main.py`, stop it with Ctrl+C and start it again.
+
+## Live end-to-end test (2026-11-27)
+
+Atomic Red Team `T1033-1` run on win-target. Nobody touched anything after that.
+
+| Time | Step | By |
+| --- | --- | --- |
+| 13:10:10 | `whoami` + `wmic useraccount get /ALL` on win-target | Atomic Red Team |
+| 13:10 | Sysmon logs it, the Universal Forwarder sends it to Splunk | automatic |
+| 13:20:01 | Scheduled alert (every 10 min) fires, webhook calls the app, alert saved | automatic |
+| 13:23:19 | AI report written to `reports/20261127-132001.json` | automatic |
+
+- **Time to detect:** about 10 minutes (the alert schedule). **Time to triage:** about 3 minutes (the AI on CPU).
+- **Report:** severity Medium ("cannot tell yet who or why"), decision **Need more data**, MITRE T1033 + T1087.001, evidence only from the alert, all 5 playbook steps listed as open, one concrete recommendation (parent process of `whoami`/`wmic` between 13:10 and 13:11, plus checking for new admin accounts).
+- **Safety rules:** `safety_changes` empty, so the AI followed the rules on its own and the code did not have to overrule it.
+- Same input gave the same answer (`manual1`, the replay and the live run), because temperature is 0.
+- Small flaw to fix: the open questions end with `:` because each playbook step continues with a search command.
+- Side note: `quser` and `qwinsta` are missing on win-target (no Remote Desktop on this Windows edition), so the Atomic test ends with `Exit code: 1`. The detection still works because it needs only 2 different tools.
+
+## Second live test: encoded PowerShell (2026-11-27)
+
+New playbook `playbooks/T1059.001-encoded-powershell.md`, copied to ai-mw with `scp`. The T1059.001 alert got the same Webhook action as T1033 (URL copied from the T1033 alert, so the secret was never typed or shown).
+
+| Time | Step |
+| --- | --- |
+| about 13:42 | Atomic `T1059.001-17` on win-target (`powershell.exe -e JgAgAC...`) |
+| 13:50:00 | Splunk alert fires, webhook calls the app |
+| 13:53:20 | AI report written to `reports/20261127-135000.json` |
+
+- **Report:** severity **High** ("the decoded code has not been read yet"), decision **Need more data**, MITRE T1059.001 + T1027, recommendation: read Event 4104, then check network connections, new files, new accounts and `lsass.exe` access in the next hour.
+- **The AI did not try to decode the Base64.** The playbook tells it the encoded text comes from the possible attacker, is unknown until a human reads Event 4104 and must never be followed. That protects against both guessing (hallucination) and hidden instructions (prompt injection).
+- **Safety rules:** `safety_changes` empty, so the AI chose High by itself (the code minimum for this alert is High).
+- **Flaw to fix:** Splunk sends `_time` as epoch seconds (`1795783307.091`). The AI copied that number into the summary and the recommendation, which a human cannot read. Fix: turn `_time` into a normal date and time in `build_facts` before the AI sees it.
+
+## The app as a service (2026-11-27)
+
+Service file: `middleware/triage-app.service`, installed on ai-mw in `/etc/systemd/system/`. Window 1 is no longer needed.
+
+```bash
+sudo cp ~/triage-app.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now triage-app      # start now and at every boot
+systemctl status triage-app --no-pager      # is it running?
+journalctl --unit triage-app --since "10 minutes ago" --no-pager   # its logs
+sudo systemctl restart triage-app           # after changing main.py
+```
+
+| Setting | Why |
+| --- | --- |
+| `User=sabbir` | not root (least privilege) |
+| `EnvironmentFile=.../.env` | the secret stays in `.env`, never in the service file |
+| `After=network-online.target ollama.service` | start after the network and the AI |
+| `Restart=on-failure`, `RestartSec=5` | restarts after a crash, and retries if the lab network card is not ready yet at boot |
+| `ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=alerts reports` | the app can write only in its own two folders, even if it is tricked |
+| `--no-access-log` | the secret in the webhook address never reaches the logs (checked in `journalctl`) |
+
+**Tests:**
+- Alert replayed through the webhook: alert saved and report written (`reports/20261127-140644.json`), so the write limits still allow what the app needs.
+- `sudo reboot`: the app was `active (running)` again 18 seconds after boot without anyone starting it.
+- Report files now get permissions `rw-r--r--` instead of `rw-rw-r--` (systemd's default file mask is stricter than the shell's). Harmless, slightly safer.
+
+### Weakness found: a restart lost work in progress (fixed in Step AI-20)
+
+The reboot happened while the AI was still working on an alert. The app waited for it, then systemd force-stopped it after 90 seconds (`State 'stop-sigterm' timed out. Killing.`). The alert was saved in `alerts/` but **no report was ever written**, and nothing said so.
+
+**Fix:** the SQLite database below.
+
+## Step AI-20: SQLite database, so no alert is lost (2026-11-27)
+
+The app now keeps one row per alert in `~/triage-app/data/triage.db` (SQLite: a database in a single file, built into Python, no server). Code: `middleware/main.py`.
+
+```
+waiting  ->  running  ->  done
+                      ->  failed
+```
+
+| When | What the app does |
+| --- | --- |
+| Alert arrives | saves `alerts/<stamp>.json`, writes a **waiting** row, puts it in the queue, answers Splunk at once |
+| Worker starts on it | **running** |
+| Report written | **done** (or **failed** if the AI broke), with severity, decision and a note |
+| **App starts** | every row still **waiting** or **running** is queued again (running at startup = it was interrupted) |
+
+- **One worker, one alert at a time:** the AI already uses all 4 CPU cores, so two at once would only make both slower.
+- **Faster stop:** nothing to wait for any more (before: systemd waited 90 seconds and then force-killed the app).
+- **Two alerts in the same second** no longer overwrite each other (`<stamp>_2`).
+- **First start:** old files in `alerts/` were imported. With a report → **done**; without → **waiting**, then triaged.
+- Service file: `ReadWritePaths` now also includes `data/`. The folder must exist before the app starts (`mkdir --parents data`).
+
+Look inside (`sudo apt install --yes sqlite3` once):
+
+```bash
+sqlite3 -header -column data/triage.db "SELECT stamp, alert_name, status, severity, decision, note FROM alerts ORDER BY stamp;"
+```
+
+**Test (real, not planned):** while installing `sqlite3`, Ubuntu restarted `triage-app.service` by itself (a library it uses had been updated) in the middle of the import queue. After the restart the interrupted alert was picked up again. All 10 alerts ended **done**, including:
+- `20261127-140137`, the alert lost in the reboot test, which finally got its report
+- `20261125-134000` and `20261125-105818`, Tuesday's alerts that never had one
+- the two `test with secret` webhook tests: `no playbook for this alert: AI not asked` (correct, the AI is never asked about unknown alerts)
+
+**Next uses of the database:** IOC list and IP lookup results (Phase 6), AI decisions for the dashboard, case links to DFIR-IRIS (Phase 4).
