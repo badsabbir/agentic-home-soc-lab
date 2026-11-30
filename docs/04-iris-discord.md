@@ -7,8 +7,8 @@ Everything in this phase runs on **case-bot** (`192.168.50.40`, Ubuntu Server).
 | Step | Status |
 | --- | --- |
 | 4A: case-bot ready (disk, memory, Docker) | Done |
-| 4B: DFIR-IRIS v2.4.29 | Running, admin password changed. Next: account for the triage app |
-| 4C: triage app creates an IRIS case | |
+| 4B: DFIR-IRIS v2.4.29 | Running, admin password changed, `triage-app` account created |
+| 4C: triage app creates an IRIS alert | Done (2026-11-30) |
 | 4D: Discord bot sends the alert | |
 | 4E: Isolate / Dismiss buttons (a human decides) | |
 | 4F: full test | |
@@ -103,3 +103,82 @@ After `docker compose up --detach`: `192.168.50.40:443->443/tcp` only. This is a
 ### First login
 
 `https://192.168.50.40` from the laptop. The browser warns about the certificate because IRIS signed its own (**self-signed**): the connection is encrypted, but no trusted authority vouches for it. Expected in the lab. Logged in as `administrator`, password changed straight away.
+
+### A separate account for the triage app (least privilege)
+
+Design: the app creates an IRIS **alert** (the inbox), and a human escalates it to a **case** (an investigation). That matches how SOCs work and keeps "a human decides".
+
+- Group `triage-app-group`: permissions **only** `alerts_read` and `alerts_write`
+- User `triage-app`: member of that group, customer `IrisInitialClient` (IRIS needs both: alert rights *and* an assigned customer)
+- API key copied from the user's **My settings**, never shown in chat
+- If the key is stolen, the thief can only create and read alerts: no cases, users or settings
+
+## 4C: Triage app to IRIS
+
+Key added to ai-mw's `~/triage-app/.env` without showing it or saving it in the shell history:
+
+```bash
+read -r -s -p "Paste the IRIS API key, then press Enter: " IRIS_KEY; echo
+printf 'IRIS_URL=https://192.168.50.40\nIRIS_API_KEY=%s\n' "$IRIS_KEY" >> .env
+unset IRIS_KEY
+grep --only-matching "^[A-Z_]*=" .env    # names only, never values
+```
+
+Test from ai-mw: `curl --insecure --header "Authorization: Bearer $IRIS_API_KEY" "$IRIS_URL/api/ping"` → `{"status": "success", "message": "pong"}`.
+
+### Problem: IRIS's certificate (fixed 2026-11-30)
+
+- `--insecure` accepts any certificate, so another lab machine could pretend to be IRIS (man-in-the-middle).
+- IRIS uses `certificates/web_certificates/iris_dev_cert.pem` and `iris_dev_key.pem`, which **came with the GitHub download**. The private key is therefore public: anyone can impersonate this server or read its traffic. The key file is also readable by every user (`-rw-rw-r--`).
+- Plan: make a new self-signed certificate for `192.168.50.40` with a new private key (readable only by its owner), restart nginx, copy the certificate (public part only) to ai-mw and let the app trust only that certificate.
+
+### Fix: a new certificate and private key
+
+```bash
+cd ~/iris-web/certificates/web_certificates
+mkdir --parents ~/iris-cert-backup && mv iris_dev_key.pem iris_dev_cert.pem ~/iris-cert-backup/
+openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes \
+  -keyout iris_lab_key.pem -out iris_lab_cert.pem \
+  -subj "/CN=IRIS case-bot (lab)" -addext "subjectAltName=IP:192.168.50.40"
+# in ~/iris-web/.env: KEY_FILENAME=iris_lab_key.pem, CERT_FILENAME=iris_lab_cert.pem
+```
+
+`subjectAltName=IP:192.168.50.40` is what clients check: "this certificate belongs to this address". Valid until about March 2029 (825 days): renew before then.
+
+**Problem:** with `chmod 600` on the key, nginx crashed in a loop (`Restarting (1)`, log: `cannot load certificate key ... Permission denied`). Inside its container nginx runs as **uid 33 (`www-data`)**, not as `sabbir` (found with `docker run --rm --entrypoint id <nginx image>`).
+**Fix:** owner stays `sabbir`, group becomes 33, only that group may read:
+
+```bash
+sudo chown sabbir:33 iris_lab_key.pem
+chmod 640 iris_lab_key.pem      # -rw-r----- sabbir www-data
+docker compose restart nginx    # Up (healthy)
+```
+
+**Trusting only this certificate on ai-mw:** the certificate (public part only, the key never leaves case-bot) was copied to `~/triage-app/iris-cert.pem` via the laptop with `scp`. Tests from ai-mw:
+
+| Test | Result |
+| --- | --- |
+| `curl --cacert iris-cert.pem .../api/ping` | `pong` |
+| `curl .../api/ping` (normal trust list, no `--insecure`) | refused: `self-signed certificate`. Good: the check is real. |
+
+### The triage app creates IRIS alerts
+
+Code: `middleware/main.py`. After every AI report the app calls `POST /alerts/add` with the `triage-app` key and `iris-cert.pem` as the only trusted certificate.
+
+| IRIS field | Value |
+| --- | --- |
+| Title | `<alert name> on <host>` |
+| Description | "AI TRIAGE SUGGESTION. A HUMAN DECIDES." + summary, severity and reason, next step, open questions, evidence, safety-rule changes |
+| Severity | from the AI (Low 3, Medium 4, High 5) |
+| Status | New |
+| Event time | Splunk's `_time` turned from epoch seconds into a normal date |
+| Tags | `ai-triage` + the MITRE IDs |
+| Source content | the full Splunk alert and AI report (for the analyst) |
+
+**Database:** new columns `iris_status` (`sent`, `failed`, `skipped`, `before-iris`) and `iris_alert_id`. If IRIS is down the row says `failed` and the app tries again at the next start. Alerts from before this step are marked `before-iris` and never sent, so old tests do not fill IRIS. Tested against a fake IRIS: down → `failed`, then up and restart → `sent`.
+
+**First real alert (2026-11-30):** T1059.001 replay → IRIS alert **#1**, "T1059.001 ENCODED POWERSHELL ON WIN-TARGET", High, New, tags `ai-triage`, `T1059.001`, `T1027`, event time 27/11/2026 13:41:47.
+
+**Two fixes after the first alert:**
+- IRIS shows alert text as plain text, so the `**bold**` marks appeared literally. The description is now plain text.
+- The AI still wrote the epoch time in its summary, because the facts it got still had `_time` as epoch. The facts now say `time: 2026-11-27 13:41:47`.

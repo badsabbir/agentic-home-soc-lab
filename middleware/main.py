@@ -6,6 +6,10 @@ playbook -> local AI -> code safety rules -> report file -> row "done" or "faile
 Step AI-20: the SQLite database means no alert is lost when the app stops in the
 middle of a triage. At startup, every alert still "waiting" or "running" is done again.
 
+Step 4C: every finished report is also sent to DFIR-IRIS as an IRIS *alert* (the inbox).
+A human decides there whether it becomes a case. If IRIS is down, the app tries again
+at the next start. The app trusts only IRIS's own certificate (iris-cert.pem).
+
 Runs as a service (middleware/triage-app.service). By hand, from ~/triage-app with the venv active:
     uvicorn main:app --host 192.168.50.20 --port 8000 --env-file .env --no-access-log
 """
@@ -14,6 +18,7 @@ import os
 import queue
 import secrets
 import sqlite3
+import ssl
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,6 +30,12 @@ from fastapi import FastAPI, HTTPException, Request
 OLLAMA_URL = "http://127.0.0.1:11434"
 MODEL = "llama3.1:8b"
 WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]  # from .env, never written in the code
+IRIS_URL = os.environ.get("IRIS_URL", "")       # e.g. https://192.168.50.40 (empty = IRIS off)
+IRIS_API_KEY = os.environ.get("IRIS_API_KEY", "")
+IRIS_CERT = os.environ.get("IRIS_CERT", "iris-cert.pem")  # trust only this certificate
+IRIS_CUSTOMER_ID = 1                             # IrisInitialClient
+IRIS_SEVERITY = {"Low": 3, "Medium": 4, "High": 5}  # IRIS severity numbers
+IRIS_STATUS_NEW = 2
 
 ALERTS_DIR = Path("alerts")
 REPORTS_DIR = Path("reports")
@@ -98,6 +109,12 @@ def create_tables() -> None:
                 decision    TEXT,
                 note        TEXT
             )""")
+        # Added in Step 4C. Older rows are marked "before-iris" so old tests are not sent.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(alerts)")}
+        if "iris_status" not in columns:
+            connection.execute("ALTER TABLE alerts ADD COLUMN iris_status TEXT")    # sent, failed, before-iris
+            connection.execute("ALTER TABLE alerts ADD COLUMN iris_alert_id INTEGER")
+            connection.execute("UPDATE alerts SET iris_status = 'before-iris'")
 
 
 def set_status(stamp: str, status: str, **fields) -> None:
@@ -126,6 +143,8 @@ def import_old_alerts() -> None:
                 "INSERT INTO alerts (stamp, alert_name, host, status, received_at, note) VALUES (?, ?, ?, ?, ?, ?)",
                 (stamp, payload.get("search_name", "unknown"), payload.get("result", {}).get("host"),
                  "done" if done else "waiting", now(), "imported from alerts/ folder"))
+            if done:
+                connection.execute("UPDATE alerts SET iris_status = 'before-iris' WHERE stamp = ?", (stamp,))
 
 
 def unfinished_alerts() -> list:
@@ -136,19 +155,35 @@ def unfinished_alerts() -> list:
         return [row["stamp"] for row in rows]
 
 
+def not_in_iris_yet() -> list:
+    """Finished alerts whose IRIS alert failed or never got sent (e.g. IRIS was down)."""
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT stamp FROM alerts WHERE status = 'done' AND iris_alert_id IS NULL "
+            "AND (iris_status IS NULL OR iris_status = 'failed') ORDER BY stamp")
+        return [row["stamp"] for row in rows]
+
+
 # ---------------------------------------------------------------- worker
 
-# One worker handles one alert at a time: the AI already uses all 4 CPU cores.
-work_queue: "queue.Queue[str]" = queue.Queue()
+# One worker handles one job at a time: the AI already uses all 4 CPU cores.
+# A job is ("triage", stamp) or ("iris", stamp).
+work_queue: "queue.Queue[tuple]" = queue.Queue()
 
 
 def worker() -> None:
     while True:
-        stamp = work_queue.get()
+        job, stamp = work_queue.get()
         try:
-            triage_alert(stamp)
+            if job == "triage":
+                triage_alert(stamp)
+            else:
+                send_to_iris(stamp)
         except Exception as error:  # never let one bad alert stop the worker
-            set_status(stamp, "failed", finished_at=now(), note=f"crash: {error}")
+            if job == "triage":
+                set_status(stamp, "failed", finished_at=now(), note=f"crash: {error}")
+            else:
+                set_status(stamp, "done", iris_status="failed")
         finally:
             work_queue.task_done()
 
@@ -160,7 +195,9 @@ async def lifespan(app: FastAPI):
     import_old_alerts()
     threading.Thread(target=worker, daemon=True).start()
     for stamp in unfinished_alerts():
-        work_queue.put(stamp)
+        work_queue.put(("triage", stamp))
+    for stamp in not_in_iris_yet():
+        work_queue.put(("iris", stamp))
     yield
 
 
@@ -204,7 +241,7 @@ async def splunk_webhook(request: Request, token: str = ""):
             (stamp, payload.get("search_name", "unknown"), payload.get("result", {}).get("host"), now()))
 
     # The AI takes 2-3 minutes: answer Splunk at once, the worker does the slow part.
-    work_queue.put(stamp)
+    work_queue.put(("triage", stamp))
     return {"received": True, "alert": payload.get("search_name", "unknown"), "saved_as": str(alert_file)}
 
 
@@ -214,6 +251,8 @@ def build_facts(payload: dict) -> str:
     """Turn the Splunk alert into plain 'name: value' lines for the AI."""
     lines = [f"Alert: {payload.get('search_name', 'unknown')}"]
     for name, value in payload.get("result", {}).items():
+        if name == "_time":  # epoch seconds -> a date people (and the AI) can read
+            name, value = "time", event_time(payload).replace("T", " ")
         if isinstance(value, list):
             value = "; ".join(str(v) for v in value)
         value = str(value).replace("\\", "/")  # backslashes confused the model in testing
@@ -279,3 +318,67 @@ def triage_alert(stamp: str) -> None:
                severity=report.get("ai", {}).get("severity"),
                decision=report.get("ai", {}).get("decision", report.get("decision")),
                note=report["status"])
+    if status == "done" and rule is not None:
+        send_to_iris(stamp)
+
+
+# ---------------------------------------------------------------- DFIR-IRIS
+
+def event_time(payload: dict) -> str:
+    """Splunk sends _time as epoch seconds (1795783307.091). Turn it into a normal date."""
+    try:
+        return datetime.fromtimestamp(float(payload.get("result", {})["_time"])).isoformat(timespec="seconds")
+    except (KeyError, TypeError, ValueError):
+        return datetime.now().isoformat(timespec="seconds")
+
+
+def iris_description(report: dict) -> str:
+    """The AI report as plain text for the analyst in IRIS (IRIS shows alert text as-is)."""
+    ai = report["ai"]
+    lines = [
+        "AI TRIAGE SUGGESTION. A HUMAN DECIDES.", "",
+        f"Summary: {ai['summary']}", "",
+        f"AI severity: {ai['severity']} ({ai['severity_reason']})",
+        f"AI decision: {ai['decision']}", "",
+        f"Recommended next step: {ai['recommendation']}", "",
+        "Still to check:",
+        *[f"- {question}" for question in ai["questions_to_answer"]], "",
+        "Evidence:",
+        *[f"- {item}" for item in ai["evidence"]],
+    ]
+    if report.get("safety_changes"):
+        lines += ["", "Changed by the code safety rules:", *[f"- {c}" for c in report["safety_changes"]]]
+    return "\n".join(lines)
+
+
+def send_to_iris(stamp: str) -> None:
+    """Create an IRIS alert from a finished report. Failure is recorded and retried at next start."""
+    if not (IRIS_URL and IRIS_API_KEY):
+        return
+    report = json.loads((REPORTS_DIR / f"{stamp}.json").read_text())
+    if "ai" not in report:  # no playbook or AI failed: nothing for IRIS
+        with db() as connection:
+            connection.execute("UPDATE alerts SET iris_status = 'skipped' WHERE stamp = ?", (stamp,))
+        return
+    payload = json.loads((ALERTS_DIR / f"{stamp}.json").read_text())
+    body = {
+        "alert_title": f"{report['alert']} on {report['host']}",
+        "alert_description": iris_description(report),
+        "alert_source": "Splunk + local AI triage",
+        "alert_source_ref": stamp,
+        "alert_source_event_time": event_time(payload),
+        "alert_severity_id": IRIS_SEVERITY[report["ai"]["severity"]],
+        "alert_status_id": IRIS_STATUS_NEW,
+        "alert_customer_id": IRIS_CUSTOMER_ID,
+        "alert_tags": ",".join(["ai-triage", *report["ai"]["mitre"]]),
+        "alert_source_content": {"splunk_alert": payload, "ai_report": report},
+    }
+    trusted = ssl.create_default_context(cafile=IRIS_CERT)
+    try:
+        reply = httpx.post(f"{IRIS_URL}/alerts/add", json=body, verify=trusted, timeout=30,
+                           headers={"Authorization": f"Bearer {IRIS_API_KEY}"})
+        reply.raise_for_status()
+        alert_id = reply.json()["data"]["alert_id"]
+        set_status(stamp, "done", iris_status="sent", iris_alert_id=alert_id)
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        set_status(stamp, "done", iris_status="failed", note=f"IRIS failed: {error}")
