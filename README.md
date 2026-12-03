@@ -48,7 +48,12 @@ flowchart LR
   - [x] Small app that receives Splunk alerts and asks the AI for a report
   - [x] Runs as a service: starts by itself, and a small database (SQLite) makes sure no alert is lost when it restarts
   - [x] **Live test passed (27 Nov 2026):** attack at 13:10, Splunk alert at 13:20, AI report at 13:23, with nobody touching anything
-- [ ] **Phase 4:** the incident logbook and the Discord Isolate button
+- [x] **Phase 4:** the incident logbook and the Discord Isolate button
+  - [x] Incident logbook (DFIR-IRIS) installed, with its own certificate and reachable only from the laptop and the AI computer
+  - [x] Every AI report becomes an IRIS alert automatically
+  - [x] Discord bot posts each new alert with **Isolate** and **Dismiss** buttons; permission levels (owner, responder, analyst), "are you sure?" confirmations that expire after 60 seconds, and every action recorded in a `#soc-audit` channel and an audit file
+  - [x] 34 automated tests check the safety promises in under a second, and a mock mode runs the app without the AI
+  - [x] **Isolate** really cuts the computer off the network (except from Splunk), and **Release** undoes it; both checked on the computer itself
 - [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
 - [ ] **Phase 6:** a custom SOC dashboard in Splunk
   - Alerts per day by severity, top alerts, and which detections are too noisy
@@ -59,7 +64,7 @@ flowchart LR
   - The AI reports are sent back into Splunk so they can be charted next to the alerts
   - A live logs panel: the latest events from every virtual computer, with filters for host, user and event type
   - An IP lookup tab: every outside IP address the lab talked to, with the host, first and last time seen and number of connections
-    - A **Check** button next to each IP asks the triage app whether the address is known to be bad
+    - A **Check** button next to each IP asks the triage app whether the address is known to be bad (the lookup itself is built and tested: see docs/03-ai-analyst.md)
     - It checks my own local blocklist first (free public lists such as abuse.ch, saved in the lab database), so it works offline
     - Then, only when I click, free online services: AbuseIPDB (1,000 checks a day) and VirusTotal (500 a day, 4 a minute, personal use only)
     - Results are saved so the same IP isn't checked twice in a day, and the AI can use them as facts in its report
@@ -70,6 +75,11 @@ flowchart LR
   - The app looks up the real answer in Splunk first, then the AI explains it in plain words
   - Read-only: chat can never isolate a computer. That stays a button a person presses.
   - Only the lab owner can use it, and answers stay short because they pass through Discord's servers
+- [ ] **Final: the demo** (after everything else is finished)
+  - Video-game style: the lab as a game world, the attacker as the enemy, the defences as guards and shields, and the viewer can play the analyst who decides
+  - A short animated film (1–2 minutes): the attack travels across the five virtual computers, Splunk catches it, the AI triages it, IRIS opens a case and a human clicks Isolate in Discord
+  - An interactive web page: click each computer to see what runs on it and which problems were solved
+  - A real screen recording of a live attack, as proof that it actually works
 
 ---
 
@@ -104,7 +114,7 @@ Each step has its own guide with every command explained in plain words.
 | 1 | Create the five virtual computers and their private network | [docs/01-vm-setup.md](docs/01-vm-setup.md) |
 | 2 | Install Splunk, Sysmon and the log forwarder | [docs/02-splunk-sysmon.md](docs/02-splunk-sysmon.md) |
 | 3 | The local AI | coming soon |
-| 4 | Incident logbook and Discord | coming soon |
+| 4 | Incident logbook and Discord | [docs/04-iris-discord.md](docs/04-iris-discord.md) |
 | 5 | Practice attacks | coming soon |
 | 6 | Custom SOC dashboard | planned |
 | 7 | Chat with the bot | planned |

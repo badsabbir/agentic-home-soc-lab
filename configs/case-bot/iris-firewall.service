@@ -1,0 +1,18 @@
+# Agentic Home SOC Lab - case-bot: apply the IRIS firewall rules every time Docker starts.
+# Install: sudo cp iris-firewall.sh /usr/local/sbin/ && sudo chmod 755 /usr/local/sbin/iris-firewall.sh
+#          sudo cp iris-firewall.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now iris-firewall
+
+[Unit]
+Description=Agentic Home SOC Lab: only the laptop and ai-mw may reach IRIS
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/iris-firewall.sh
+
+[Install]
+WantedBy=docker.service

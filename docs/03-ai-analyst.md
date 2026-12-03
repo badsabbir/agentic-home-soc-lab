@@ -314,3 +314,31 @@ sqlite3 -header -column data/triage.db "SELECT stamp, alert_name, status, severi
 - the two `test with secret` webhook tests: `no playbook for this alert: AI not asked` (correct, the AI is never asked about unknown alerts)
 
 **Next uses of the database:** IOC list and IP lookup results (Phase 6), AI decisions for the dashboard, case links to DFIR-IRIS (Phase 4).
+
+## IP reputation lookup (2026-12-03)
+
+Idea borrowed from MustafaS14/SOC_Automation_Bot. The triage app answers `GET /ip/<address>?token=<LOOKUP_TOKEN>`: is this public IP known to be bad?
+
+- **Private and lab addresses are refused** (`ipaddress ... is_global` is false for 192.168.x.x, 10.x.x.x, 127.x.x.x, link-local, reserved): "never sent to outside services". A lookup tells the service which addresses you are interested in.
+- **AbuseIPDB** (free: 1,000 checks a day) and **VirusTotal** (free: 4 a minute, 500 a day, personal use only) are asked **at the same time**. A missing key just skips that service.
+- **Cached for 24 hours** in the SQLite database (`ip_checks` table), so the free quotas last; `&refresh=true` forces a new check. Failures ("unknown") are not cached.
+- Own secret `LOOKUP_TOKEN` (random, written into `.env` without being shown), separate from the webhook secret. API keys in `.env` only.
+
+| Verdict | Rule |
+| --- | --- |
+| malicious | AbuseIPDB score ≥ 50, or ≥ 3 VirusTotal vendors say malicious |
+| suspicious | score ≥ 10, or ≥ 2 vendors malicious, or ≥ 2 suspicious |
+| no known bad reputation | answered, nothing above (deliberately **not** "safe") |
+| unknown | neither service answered |
+
+**Tests (2026-12-03):**
+
+| IP | Result | Lesson |
+| --- | --- | --- |
+| 192.168.50.10 | refused: private or lab address | lab addresses never leave |
+| `PASTE_IP_HERE` | refused: not an IP address | input is checked |
+| 8.8.8.8 (Google DNS) | first **suspicious**: 1 VirusTotal vendor (`Synthient`) flagged it | **false positive**: one vendor of ~90 can be wrong. Rule tuned to need 2 vendors; `flagged_by` now lists who flagged it, so a human can judge |
+| 162.158.19.31 | no known bad reputation: 10 reports, score 0, ISP **Cloudflare** | shared infrastructure: attacks pass through it, blocking it would break normal websites. Check **who owns** an IP before blocking |
+| 153.51.226.214 | **suspicious**: score 20, 6 reports, Venezuelan ISP | a middle case: worth a look, not proof |
+
+Next: a Discord `/ip` command and the Splunk dashboard IP tab (Phase 6) will use this endpoint.

@@ -10,6 +10,10 @@ Step 4C: every finished report is also sent to DFIR-IRIS as an IRIS *alert* (the
 A human decides there whether it becomes a case. If IRIS is down, the app tries again
 at the next start. The app trusts only IRIS's own certificate (iris-cert.pem).
 
+IP lookup: GET /ip/<address>?token=<LOOKUP_TOKEN> asks AbuseIPDB and VirusTotal whether a
+public IP address is known to be bad. Private and lab addresses are never sent outside.
+Results are kept in the database for 24 hours, so the free daily quotas last.
+
 Runs as a service (middleware/triage-app.service). By hand, from ~/triage-app with the venv active:
     uvicorn main:app --host 192.168.50.20 --port 8000 --env-file .env --no-access-log
 """
@@ -24,11 +28,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
+import asyncio
+import ipaddress
+
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 MODEL = "llama3.1:8b"
+# AI_BACKEND=mock: no AI is asked; a fixed, clearly labelled demo report is used instead.
+# For demos and automated tests without the lab running. Default: ollama.
+AI_BACKEND = os.environ.get("AI_BACKEND", "ollama").lower()
 WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]  # from .env, never written in the code
 IRIS_URL = os.environ.get("IRIS_URL", "")       # e.g. https://192.168.50.40 (empty = IRIS off)
 IRIS_API_KEY = os.environ.get("IRIS_API_KEY", "")
@@ -36,6 +46,11 @@ IRIS_CERT = os.environ.get("IRIS_CERT", "iris-cert.pem")  # trust only this cert
 IRIS_CUSTOMER_ID = 1                             # IrisInitialClient
 IRIS_SEVERITY = {"Low": 3, "Medium": 4, "High": 5}  # IRIS severity numbers
 IRIS_STATUS_NEW = 2
+
+LOOKUP_TOKEN = os.environ.get("LOOKUP_TOKEN", "")          # separate secret for /ip lookups
+ABUSEIPDB_KEY = os.environ.get("ABUSEIPDB_KEY", "")        # empty = AbuseIPDB not used
+VIRUSTOTAL_KEY = os.environ.get("VIRUSTOTAL_KEY", "")      # empty = VirusTotal not used
+IP_CACHE_HOURS = 24
 
 ALERTS_DIR = Path("alerts")
 REPORTS_DIR = Path("reports")
@@ -111,6 +126,13 @@ def create_tables() -> None:
             )""")
         # Added in Step 4C. Older rows are marked "before-iris" so old tests are not sent.
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(alerts)")}
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS ip_checks (
+                ip          TEXT PRIMARY KEY,
+                checked_at  TEXT,              -- when the outside services were last asked
+                verdict     TEXT,              -- malicious, suspicious, no known bad reputation, unknown
+                result_json TEXT               -- the full answer, for the analyst
+            )""")
         if "iris_status" not in columns:
             connection.execute("ALTER TABLE alerts ADD COLUMN iris_status TEXT")    # sent, failed, before-iris
             connection.execute("ALTER TABLE alerts ADD COLUMN iris_alert_id INTEGER")
@@ -245,6 +267,106 @@ async def splunk_webhook(request: Request, token: str = ""):
     return {"received": True, "alert": payload.get("search_name", "unknown"), "saved_as": str(alert_file)}
 
 
+# ---------------------------------------------------------------- IP lookup
+
+def check_ip_allowed(text: str) -> str:
+    """Only real public internet addresses may be looked up. Lab and private ranges never leave."""
+    try:
+        address = ipaddress.ip_address(text.strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Not an IP address")
+    if not address.is_global:   # private (192.168/10/172.16), loopback, link-local, reserved, ...
+        raise HTTPException(status_code=400,
+                            detail="Private or lab address: never sent to outside services")
+    return str(address)
+
+
+async def ask_abuseipdb(client: httpx.AsyncClient, ip: str) -> dict:
+    if not ABUSEIPDB_KEY:
+        return {"service": "AbuseIPDB", "status": "not configured"}
+    try:
+        reply = await client.get("https://api.abuseipdb.com/api/v2/check",
+                                 params={"ipAddress": ip, "maxAgeInDays": 90},
+                                 headers={"Key": ABUSEIPDB_KEY, "Accept": "application/json"})
+        if reply.status_code == 429:
+            return {"service": "AbuseIPDB", "status": "daily limit reached"}
+        reply.raise_for_status()
+        data = reply.json()["data"]
+        return {"service": "AbuseIPDB", "status": "ok",
+                "abuse_score": data.get("abuseConfidenceScore"),     # 0-100: how sure reporters are it is bad
+                "reports": data.get("totalReports"),
+                "country": data.get("countryCode"), "isp": data.get("isp"),
+                "usage": data.get("usageType"), "last_reported": data.get("lastReportedAt")}
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        return {"service": "AbuseIPDB", "status": f"failed: {error}"}
+
+
+async def ask_virustotal(client: httpx.AsyncClient, ip: str) -> dict:
+    if not VIRUSTOTAL_KEY:
+        return {"service": "VirusTotal", "status": "not configured"}
+    try:
+        reply = await client.get(f"https://www.virustotal.com/api/v3/ip_addresses/{ip}",
+                                 headers={"x-apikey": VIRUSTOTAL_KEY})
+        if reply.status_code == 429:
+            return {"service": "VirusTotal", "status": "rate limit reached (4 per minute, 500 per day)"}
+        reply.raise_for_status()
+        attributes = reply.json()["data"]["attributes"]
+        stats = attributes.get("last_analysis_stats", {})
+        flagged_by = sorted(name for name, r in attributes.get("last_analysis_results", {}).items()
+                            if r.get("category") in ("malicious", "suspicious"))
+        return {"service": "VirusTotal", "status": "ok",
+                "malicious": stats.get("malicious", 0),           # security vendors that flag it as bad
+                "suspicious": stats.get("suspicious", 0),
+                "flagged_by": flagged_by,                          # which vendors, so a human can judge
+                "harmless": stats.get("harmless", 0),
+                "owner": attributes.get("as_owner"), "country": attributes.get("country")}
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        return {"service": "VirusTotal", "status": f"failed: {error}"}
+
+
+def ip_verdict(abuse: dict, vt: dict) -> str:
+    """Careful wording: no reports is NOT the same as safe (unknown is not safe).
+    One single VirusTotal vendor out of ~90 is treated as noise: in testing, 8.8.8.8 (Google DNS)
+    had 1 vendor flag. It is still shown in flagged_by for the analyst."""
+    answered = [r for r in (abuse, vt) if r["status"] == "ok"]
+    if not answered:
+        return "unknown"
+    score = abuse.get("abuse_score") or 0
+    malicious = vt.get("malicious") or 0
+    suspicious = vt.get("suspicious") or 0
+    if score >= 50 or malicious >= 3:
+        return "malicious"
+    if score >= 10 or malicious >= 2 or suspicious >= 2:
+        return "suspicious"
+    return "no known bad reputation"
+
+
+@app.get("/ip/{ip}")
+async def ip_lookup(ip: str, token: str = "", refresh: bool = False):
+    """Is this public IP address known to be bad? Answers from the 24-hour cache when possible."""
+    if not LOOKUP_TOKEN or not secrets.compare_digest(token, LOOKUP_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    ip = check_ip_allowed(ip)
+
+    with db() as connection:
+        row = connection.execute("SELECT * FROM ip_checks WHERE ip = ?", (ip,)).fetchone()
+    if row is not None and not refresh:
+        age = datetime.now() - datetime.strptime(row["checked_at"], "%Y-%m-%d %H:%M:%S")
+        if age.total_seconds() < IP_CACHE_HOURS * 3600:
+            return {**json.loads(row["result_json"]), "from_cache": True}
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        abuse, vt = await asyncio.gather(ask_abuseipdb(client, ip), ask_virustotal(client, ip))
+    result = {"ip": ip, "verdict": ip_verdict(abuse, vt), "checked_at": now(),
+              "abuseipdb": abuse, "virustotal": vt,
+              "note": "A lookup is a hint, not proof. 'No known bad reputation' does not mean safe."}
+    if result["verdict"] != "unknown":   # do not cache failures
+        with db() as connection:
+            connection.execute("INSERT OR REPLACE INTO ip_checks (ip, checked_at, verdict, result_json) "
+                               "VALUES (?, ?, ?, ?)", (ip, now(), result["verdict"], json.dumps(result)))
+    return {**result, "from_cache": False}
+
+
 # ---------------------------------------------------------------- triage
 
 def build_facts(payload: dict) -> str:
@@ -263,6 +385,8 @@ def build_facts(payload: dict) -> str:
 
 def ask_ai(playbook: str, facts: str) -> dict:
     """Send playbook + facts to the local AI and return its JSON report."""
+    if AI_BACKEND == "mock":
+        return mock_report(facts)
     request_body = {
         "model": MODEL,
         "system": SYSTEM_RULES,
@@ -274,6 +398,22 @@ def ask_ai(playbook: str, facts: str) -> dict:
     reply = httpx.post(f"{OLLAMA_URL}/api/generate", json=request_body, timeout=300)
     reply.raise_for_status()
     return json.loads(reply.json()["response"])
+
+
+def mock_report(facts: str) -> dict:
+    """A fixed demo report in the same shape as the AI's. Deliberately says 'Low / Close'
+    so the code safety rules visibly overrule it, which is the point of the demo."""
+    first_lines = [line for line in facts.splitlines()[:6] if line]
+    return {
+        "severity": "Low",
+        "severity_reason": "MOCK MODE: no AI was asked. This is a fixed demo answer.",
+        "summary": "MOCK MODE demo report for: " + (first_lines[0] if first_lines else "unknown alert"),
+        "evidence": first_lines,
+        "mitre": [],
+        "questions_to_answer": ["MOCK MODE: every triage step is still open"],
+        "recommendation": "MOCK MODE: run the playbook's first triage step by hand.",
+        "decision": "Close",
+    }
 
 
 def apply_safety_rules(report: dict, min_severity: str) -> list:

@@ -2,16 +2,16 @@
 
 Everything in this phase runs on **case-bot** (`192.168.50.40`, Ubuntu Server).
 
-## Status (2026-11-27)
+## Status (2026-12-02): Phase 4 complete
 
 | Step | Status |
 | --- | --- |
 | 4A: case-bot ready (disk, memory, Docker) | Done |
 | 4B: DFIR-IRIS v2.4.29 | Running, admin password changed, `triage-app` account created |
-| 4C: triage app creates an IRIS alert | Done (2026-11-30) |
-| 4D: Discord bot sends the alert | |
-| 4E: Isolate / Dismiss buttons (a human decides) | |
-| 4F: full test | |
+| 4C: triage app creates an IRIS alert | Done (2026-11-30), IRIS reachable only from the laptop and ai-mw |
+| 4D: Discord bot sends the alert | Done (2026-12-02): runs as a service, full chain tested |
+| 4E: Isolate / Dismiss buttons (a human decides) | Done (2026-12-02): Isolate and Release from Discord, checked on the host |
+| 4F: full test | Done (2026-12-02) |
 
 ## 4A: Preparing case-bot
 
@@ -182,3 +182,177 @@ Code: `middleware/main.py`. After every AI report the app calls `POST /alerts/ad
 **Two fixes after the first alert:**
 - IRIS shows alert text as plain text, so the `**bold**` marks appeared literally. The description is now plain text.
 - The AI still wrote the epoch time in its summary, because the facts it got still had `_time` as epoch. The facts now say `time: 2026-11-27 13:41:47`.
+
+### Only the laptop and ai-mw may reach IRIS
+
+Binding the port to `192.168.50.40` kept IRIS off the NAT card, but every lab machine (including Kali) could still open the login page, and ufw cannot block a Docker port. Docker checks its list **`DOCKER-USER`** before its own rules, so the guest list goes there.
+
+Files: `configs/case-bot/iris-firewall.sh` (in `/usr/local/sbin/`) and `iris-firewall.service` (runs the script every time Docker starts, so the rules survive a reboot).
+
+| # | Rule | Meaning |
+| --- | --- | --- |
+| 1 | `ens37`, port 443, from `192.168.50.1` → RETURN | laptop allowed |
+| 2 | `ens37`, port 443, from `192.168.50.20` → RETURN | triage app allowed |
+| 3 | `ens37`, port 443, anyone else → **DROP** | dropped without an answer |
+| 4 | everything else → RETURN | Docker's own traffic untouched |
+
+`--ctorigdstport 443` matches the port the visitor asked for, before Docker forwards it to the container.
+
+**Tests:**
+
+| From | Result |
+| --- | --- |
+| laptop browser | IRIS works |
+| ai-mw | `302` (redirect to the login page): reachable |
+| siem | `exit code: 28` (timed out): dropped |
+
+Counters right after the tests: laptop 725 packets, ai-mw 12, **DROP 5** (siem's attempt).
+
+## 4D: The Discord bot
+
+**Design:** the bot runs on case-bot, asks IRIS every 30 seconds for **New** alerts tagged `ai-triage` and posts each one in `#alerts` with **Isolate** and **Dismiss** buttons.
+- IRIS stays the source of truth: every decision is written back there.
+- The bot only connects **out** (to Discord and to IRIS). Nothing connects in, so no port is opened.
+- Messages are short (title, severity, AI decision, summary, next step, link to IRIS). Full logs never go through Discord's servers.
+- Only the owner's Discord user ID counts. Other clicks get "not allowed" and are logged.
+- Dismiss → IRIS alert **Closed** with a note. Isolate → asks again ("Yes, isolate" / "Cancel", visible only to the owner) → the alert is escalated to an IRIS **case**. The real network isolation comes in 4E.
+
+Code: `bot/bot.py`, service `bot/soc-bot.service`, settings template `bot/.env.example`. On case-bot in `~/soc-bot`, with its own venv (`discord.py`, `httpx`), IRIS's certificate as `iris-cert.pem` and a small SQLite database in `data/` (the only folder the service may write).
+
+**Discord setup:**
+- Private server `SOC Lab`, channel `#alerts`, Developer Mode on (to copy IDs)
+- Application `SOC Lab Bot`: **Public Bot off**, all privileged intents off, invited with only View Channels, Send Messages, Embed Links and Read Message History
+- Problem: "Private application cannot have a default authorization link". Fix: **Installation → Install Link → None** first, then turn Public Bot off.
+- Discord asks for multi-factor authentication before showing a bot token. The token was stored in a password manager, never in chat.
+
+**IRIS:** a separate `discord-bot` account in `triage-app-group` (alerts only) with customer `IrisInitialClient`, so IRIS's history shows which account did what, and one leaked key can be replaced on its own.
+
+### Installing and testing the bot (2026-12-02)
+
+```bash
+mkdir --parents ~/soc-bot/data && mv ~/bot.py ~/soc-bot/
+cp ~/iris-web/certificates/web_certificates/iris_lab_cert.pem ~/soc-bot/iris-cert.pem
+cd ~/soc-bot && python3 -m venv .venv && .venv/bin/pip install discord.py httpx
+# .env written with read -s (secrets never shown), chmod 600; checked by length only:
+# DISCORD_TOKEN 72 characters, IRIS_API_KEY 86 characters (IRIS keys are 64 random bytes in web-safe text)
+```
+
+**First run in the foreground:** the bot posted IRIS alerts #1 and #2 in `#alerts`.
+- #1 showed "Not in the report" for summary and next step: it was created before the plain-text fix and still had `**Summary:**`. The bot does not guess when a line is missing.
+- #2 was complete, with normal dates instead of epoch numbers.
+
+| Test | Result |
+| --- | --- |
+| Dismiss on #1 | buttons removed, "Dismissed by ... at 18:03:29"; IRIS alert Closed with a note |
+| Isolate on #2 | private "are you sure?" → Yes → IRIS **case #2** opened ("Host isolation is not connected yet") |
+| Decided messages | no buttons left, so a decision cannot be made twice |
+
+**As a service:** `sudo cp ~/soc-bot.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now soc-bot`. `active (running)`, 40.8 MB memory, `connected to Discord as SOC Lab Bot#3701`, and #1/#2 not posted again (remembered in `data/bot.db`). Logs: `journalctl --unit soc-bot`.
+
+**Full chain (2026-12-02 ~18:12):** T1033 alert replayed to the triage app → AI report → IRIS alert #3 → Discord message with buttons, no manual step in between. Decision: **Dismiss**, because it was a known test run by the lab's own `labadmin` account.
+
+## 4E: Real network isolation (2026-12-02)
+
+### Design
+
+- The bot reaches win-target over **SSH with its own key** (`~/soc-bot/ssh/isolation_key`, ed25519, created on case-bot; only the public half left the machine).
+- On win-target the key sits in `C:\ProgramData\ssh\administrators_authorized_keys` with these options:
+
+  ```
+  from="192.168.50.40",command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\SOC\isolation.ps1",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... soc-bot isolation key
+  ```
+
+  `from=` makes the key useless from anywhere but case-bot. `command=` is a **forced command**: whatever is sent, only the script runs, and the sent word arrives as `SSH_ORIGINAL_COMMAND`. The `no-*` options stop it being used as a tunnel or a login.
+- **The script** (`configs/win-target/isolation.ps1`, in `C:\SOC\`) accepts only `isolate`, `release` and `status`; anything else → `REFUSED`. Isolate switches the firewall back on (T1562.004) and adds 4 **block** rules in group `SOC-Isolation` (block beats allow, every network card): IPv4 out except siem, IPv4 in except case-bot, IPv6 both ways. It counts the rules before saying `ISOLATED`. Every call is logged to `C:\SOC\isolation.log`.
+- **Emergency undo** without the bot: VMware console, admin PowerShell: `$env:SSH_ORIGINAL_COMMAND = 'release'; & C:\SOC\isolation.ps1`
+
+### Security details
+
+- **Host key checked by hand:** `ssh-keyscan` from case-bot and `ssh-keygen -l` on win-target both gave `SHA256:Ws7d3r54lD66fUyziYxxPfsAZhCZjkwYYblU823wSf4`, saved as the bot's only known host (`StrictHostKeyChecking=yes`). The first `ssh-keyscan` saved an empty file because win-target was still starting; `ssh-keygen` said "not a public key file".
+- **Privilege escalation trap:** a new folder under `C:\` lets every logged-in user modify its files, and this script runs as admin. `C:\SOC` was locked to Administrators and SYSTEM only **before** the script was copied in:
+  `icacls C:\SOC /inheritance:r /grant "*S-1-5-32-544:(OI)(CI)F" /grant "*S-1-5-18:(OI)(CI)F"`
+- `administrators_authorized_keys` is locked the same way (Windows' SSH ignores it otherwise).
+- case-bot's newer SSH warns that the connection does not use **post-quantum** key exchange (win-target has OpenSSH for Windows 9.5). Small risk in a closed lab; fix later by updating OpenSSH on win-target.
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| script `status` / `format c:` (on win-target) | `NOT-ISOLATED` / `REFUSED` |
+| bot key `status` / `whoami` (from case-bot, no password) | `NOT-ISOLATED` / `REFUSED`: `whoami` never ran |
+| `isolate` + `status` | `ISOLATED rules=4` twice: case-bot still reaches win-target |
+| win-target → ai-mw:8000 | `TcpTestSucceeded : False` |
+| ai-mw → win-target:22 | `timed out` |
+| Sysmon events in Splunk **during** isolation | 29 events in 2 minutes, newest 20:17:19: Splunk keeps watching |
+| `release` + `status` | `RELEASED`, `NOT-ISOLATED` |
+
+### Problem found on the way: win-target was blind for 5 days
+
+- Splunk's last Sysmon event from win-target was **27/11 22:42**. Sysmon and the forwarder were running, port 9997 was open, the forwarder's own health logs (`_internal`) were arriving, and its config was correct (`splunk btool inputs list --debug`).
+- But the helper that reads the event logs, **`splunk-winevtlog`**, was not running, and nothing complained about it.
+- **Fix:** `Restart-Service SplunkForwarder` → `splunk-winevtlog` started, 323 Sysmon and 29 Windows events within a minute.
+- **Likely cause:** a start-up race; the forwarder starts before Windows' event log system is ready and never retries. **Prevention:** `sc.exe config SplunkForwarder start= delayed-auto` (Automatic, delayed start).
+- **Lesson:** "the host is alive" is not "the host sends security logs". Five days of no detection and no alert. Stopping log collection is an attack technique (T1562.002). To do: a Splunk alert "no Sysmon from a host for 15 minutes" (Phase 6 health panel).
+- Side finding: siem has only **6.8 GB free** of 30 GB (Splunk warns under 10 GB and stops storing under 5 GB). Splunk's own data is only 531 MB; most space is the Splunk installation and `/opt/splunk/var`. To do: give siem a bigger disk.
+
+### The bot runs the isolation (2026-12-02)
+
+`bot/bot.py` updated: an **allow list** (`win-target → 192.168.50.10` only; any other host → "can't isolate"), SSH with the bot's key and the checked host key, a `status` check after every isolate or release (the bot never says "isolated" without the host confirming), the result written to the IRIS alert note and a green **Release** button (also with "are you sure?"). If SSH fails (host off, wrong key, unknown fingerprint) Discord says **ISOLATION FAILED** and the IRIS case stays open for a human.
+
+## 4F: Full test (2026-12-02)
+
+T1033 alert replayed to the triage app → AI report → IRIS alert **#4** → Discord message (20:24) with Isolate and Dismiss.
+
+| Time | Click | Result |
+| --- | --- | --- |
+| 20:36–20:37 | Isolate → Yes, isolate | "win-target is ISOLATED (checked). case #3 in IRIS." Message shows "Isolated by ... case #3" and a Release button |
+| 20:37–20:38 | Release → Yes, release | "win-target is released (checked)." Message shows "Released by ..." and no buttons |
+
+The whole design works end to end: **the AI suggests, the code checks, a human decides**, and every step is recorded in IRIS, Discord and the bot's log.
+
+## Ideas borrowed from MustafaS14/SOC_Automation_Bot (2026-12-03)
+
+That project is a Discord ChatOps bot for Microsoft Sentinel and Defender, driven by slash commands, with **no AI**. Five of its good ideas were added here one by one. (Idea 1, the IP reputation lookup, is in `docs/03-ai-analyst.md`.)
+
+### Idea 2: audit log and `#soc-audit` channel
+
+Every bot action is recorded twice:
+- `~/soc-bot/data/audit.jsonl`: **JSON Lines**, one complete record per line, only ever appended (time, action, alert, who, result, host, detail)
+- a message in the separate **`#soc-audit`** channel (`DISCORD_AUDIT_CHANNEL_ID` in `.env`). `#alerts` is where work happens and messages get edited; `#soc-audit` is a plain history nobody edits.
+
+Recorded: posted, dismiss, isolate, release, cancel, refused clicks, expired confirmations and failures. If the channel post fails, the file is still written (the file is the record).
+
+Test (alert #5): `posted` (01:20:44) → Isolate → Cancel → `cancel` (01:21:53) → Dismiss → `dismiss`, "alert closed in IRIS" (01:22:09), in both the file and the channel.
+
+### Idea 3: permission levels from Discord roles
+
+| Level | How | May |
+| --- | --- | --- |
+| owner | `DISCORD_OWNER_ID` | everything (break-glass) |
+| responder | Discord role `DISCORD_ROLE_RESPONDER_ID` | Dismiss, Isolate, Release |
+| analyst | Discord role `DISCORD_ROLE_ANALYST_ID` | Dismiss only |
+| none | anyone else | nothing; refused and audited |
+
+### Idea 4: confirmations expire and belong to one person
+
+The "are you sure?" buttons now carry **who** asked and **when** (inside the button's ID). Only that person can confirm, and only within **60 seconds**; otherwise "Too late ... nothing changed". Both refusals are audited. (Discord's private "only you can see this" message already hides the buttons from others; this is a second lock.)
+
+Tested with fake Discord clicks: analyst → Isolate refused; nobody → Dismiss refused; someone else's confirmation refused; a 2-minute-old confirmation expired; a responder's Isolate shows the confirmation.
+
+Live test (alert #6, 2026-12-03): Isolate at about 01:46 → waited over 60 seconds → "Yes, isolate" → "Too late: confirmations expire after 60 seconds. Nothing changed." (01:47); win-target stayed online; then Dismiss (01:49:34). Roles `SOC Analyst` and `SOC Responder` created and set in `.env`; testing "Not allowed" needs a second Discord account (the owner may always do everything).
+
+**Small mistake on the way:** the `.env` had `DISCORD_AUDIT_CHANNEL_ID` twice, the first still holding the placeholder `PASTE_ID_HERE` (it worked only because the last line wins). Removed with `grep --invert-match`. Lesson: replace placeholders before running a command.
+
+### Idea 5: mock mode and automated tests (2026-12-03)
+
+**Mock mode:** `AI_BACKEND=mock` in the triage app's `.env` → no AI is asked; a fixed answer labelled "MOCK MODE" is used. It deliberately says **Low / Close**, so the code safety rules visibly overrule it (Need more data, minimum severity). For demos and tests without the heavy AI model.
+
+**Automated tests** (`pytest`), each in its own empty temporary folder, so real alerts, reports and databases are never touched; no Ollama, IRIS, Discord, win-target or internet needed:
+
+- `middleware/test_main.py`, **20 tests**: webhook secret, safety rules overruling Low/Close, unknown alerts never sent to the AI, epoch time → date, interrupted alert picked up at start, 6 private/reserved addresses never sent outside, separate lookup token, 24-hour cache, 5 verdict cases (including the 8.8.8.8 false positive)
+- `bot/test_bot.py`, **14 tests**: the four permission levels, analyst can't isolate, stranger can't dismiss, "are you sure?" first, only the asker can confirm, 60-second expiry, release only after isolation, unknown buttons ignored, only `win-target` may be isolated (never siem), SSH failure reported, audit file is valid JSON Lines
+
+Run: `.venv/bin/python -m pytest -v test_main.py` on ai-mw, `.venv/bin/python -m pytest -v test_bot.py` on case-bot.
+**Result in the lab:** 20 passed (0.68 s) and 14 passed (0.52 s). One harmless warning: FastAPI's test client will move to a newer HTTP library in a future version.
+
+All five borrowed ideas are done.

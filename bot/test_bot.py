@@ -1,0 +1,151 @@
+"""Automated tests for the Discord bot (bot/bot.py).
+
+They run without Discord, IRIS or win-target: clicks are faked and the audit is captured.
+Run on case-bot, in ~/soc-bot with the venv active:
+    .venv/bin/pip install pytest
+    .venv/bin/python -m pytest -v test_bot.py
+"""
+import asyncio
+import importlib
+import json
+import sys
+import time
+from types import SimpleNamespace
+
+import pytest
+
+OWNER, RESPONDER, ANALYST, NOBODY = 2, 3, 4, 5
+ROLE_ANALYST, ROLE_RESPONDER = 10, 20
+
+
+@pytest.fixture
+def bot_module(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data").mkdir()
+    for name, value in {"DISCORD_TOKEN": "x", "DISCORD_CHANNEL_ID": "1", "DISCORD_OWNER_ID": str(OWNER),
+                        "DISCORD_ROLE_ANALYST_ID": str(ROLE_ANALYST),
+                        "DISCORD_ROLE_RESPONDER_ID": str(ROLE_RESPONDER),
+                        "DISCORD_AUDIT_CHANNEL_ID": "0",
+                        "IRIS_URL": "https://192.0.2.1", "IRIS_API_KEY": "k"}.items():
+        monkeypatch.setenv(name, value)
+    # Use the system's normal certificate list, so no IRIS certificate file is needed in tests
+    import certifi
+    monkeypatch.setenv("IRIS_CERT", certifi.where())
+    sys.modules.pop("bot", None)
+    module = importlib.import_module("bot")
+    yield module
+    sys.modules.pop("bot", None)
+
+
+def user(user_id, *roles):
+    return SimpleNamespace(id=user_id, roles=[SimpleNamespace(id=r) for r in roles])
+
+
+# ---------------------------------------------------------------- permission levels
+
+@pytest.mark.parametrize("who, allowed", [
+    (user(OWNER), {"dismiss", "isolate", "confirmisolate", "release", "confirmrelease"}),
+    (user(RESPONDER, ROLE_RESPONDER), {"dismiss", "isolate", "confirmisolate", "release", "confirmrelease"}),
+    (user(ANALYST, ROLE_ANALYST), {"dismiss"}),
+    (user(NOBODY, 99), set()),
+])
+def test_permission_levels(bot_module, who, allowed):
+    actions = {"dismiss", "isolate", "confirmisolate", "release", "confirmrelease"}
+    assert {a for a in actions if bot_module.may_do(who, a)} == allowed
+
+
+# ---------------------------------------------------------------- button clicks
+
+class FakeResponse:
+    def __init__(self):
+        self.sent = []
+
+    async def send_message(self, text, **kwargs):
+        self.sent.append(text)
+
+    async def edit_message(self, content=None, **kwargs):
+        self.sent.append(content)
+
+    async def defer(self):
+        self.sent.append("deferred")
+
+
+def click(bot_module, clicker, custom_id):
+    """Fake one button click; return (what the bot answered, what it audited)."""
+    import discord
+    audited = []
+    client = bot_module.SocBot.__new__(bot_module.SocBot)
+
+    async def fake_audit(action, alert_id, who, result, **extra):
+        audited.append((action, result))
+    client.audit = fake_audit
+    interaction = SimpleNamespace(type=discord.InteractionType.component, data={"custom_id": custom_id},
+                                  user=clicker, response=FakeResponse())
+    asyncio.run(bot_module.SocBot.on_interaction(client, interaction))
+    return interaction.response.sent, audited
+
+
+def test_analyst_cannot_isolate(bot_module):
+    sent, audited = click(bot_module, user(ANALYST, ROLE_ANALYST), "isolate:5")
+    assert "needs the responder role" in sent[0]
+    assert audited[0][0] == "REFUSED isolate"
+
+
+def test_stranger_cannot_dismiss(bot_module):
+    sent, audited = click(bot_module, user(NOBODY), "dismiss:5")
+    assert "Not allowed" in sent[0] and audited[0][0] == "REFUSED dismiss"
+
+
+def test_isolate_asks_are_you_sure_first(bot_module):
+    sent, audited = click(bot_module, user(RESPONDER, ROLE_RESPONDER), "isolate:5")
+    assert sent[0].startswith("Isolate the host of alert #5?")
+    assert audited == []                                  # nothing done yet
+
+
+def test_only_the_asker_can_confirm(bot_module):
+    stamp = int(time.time())
+    sent, audited = click(bot_module, user(RESPONDER, ROLE_RESPONDER), f"confirmisolate:5:{OWNER}:{stamp}")
+    assert "Only the person who clicked first" in sent[0]
+    assert audited[0][0] == "REFUSED confirmisolate"
+
+
+def test_old_confirmation_expires(bot_module):
+    stamp = int(time.time()) - 120
+    sent, audited = click(bot_module, user(OWNER), f"confirmisolate:5:{OWNER}:{stamp}")
+    assert sent[0].startswith("Too late")
+    assert audited[0][0] == "EXPIRED confirmisolate"
+
+
+def test_release_only_after_isolation(bot_module):
+    sent, _ = click(bot_module, user(OWNER), "release:5")
+    assert sent[0] == "This host is not isolated by the bot."
+
+
+def test_unknown_buttons_are_ignored(bot_module):
+    sent, audited = click(bot_module, user(OWNER), "format-c:5")
+    assert sent == [] and audited == []
+
+
+# ---------------------------------------------------------------- isolation safety
+
+def test_only_allow_listed_hosts(bot_module):
+    assert bot_module.ISOLATION_HOSTS == {"win-target": "192.168.50.10"}
+    assert bot_module.host_of({"alert_title": "T1033 burst on SIEM"}) == "siem"
+    assert "siem" not in bot_module.ISOLATION_HOSTS       # the bot can never cut Splunk off
+
+
+def test_ssh_failure_is_reported_not_hidden(bot_module, monkeypatch):
+    monkeypatch.setenv("PATH", "/nonexistent")             # no ssh program at all
+    answer = asyncio.run(bot_module.run_on_host("192.0.2.1", "status"))
+    assert answer.startswith("FAILED")
+
+
+# ---------------------------------------------------------------- audit file
+
+def test_audit_file_is_json_lines(bot_module):
+    bot_module.audit_line("dismiss", 5, "tester", "alert closed in IRIS")
+    bot_module.audit_line("isolate", 6, "tester", "ISOLATED (checked)", host="win-target")
+    lines = open("data/audit.jsonl").read().splitlines()
+    records = [json.loads(line) for line in lines]
+    assert [r["action"] for r in records] == ["dismiss", "isolate"]
+    assert records[1]["host"] == "win-target"
