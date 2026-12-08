@@ -69,6 +69,23 @@ attack that no detection was written for yet.
 - Needs a new endpoint in the triage app (e.g. `POST /ask`) with its own secret, like LOOKUP_TOKEN.
 - In the separate dashboard this is a normal floating chat bubble (bottom-right), on every page.
 
+### How the bot should look (Sabbir's reference, 2026-12-09)
+Sabbir picked a reference picture: a small floating robot assistant - rounded white body, big dark visor
+with two glowing blue crescent eyes, teal fins on the head and a teal chest emblem, hovering over a
+glowing blue ring, soft blue rim light, dark circuit-board background.
+
+That exact picture is someone else's artwork, so the console gets an **original mascot drawn in the same
+style**, not a copy of it. Built as SVG plus CSS (no image file): it stays sharp at any size, costs
+nothing to load, and the colours come from the console's own palette.
+
+What it does:
+- sits bottom-right on every page as a floating button, hovering with a slow up-and-down bob
+- the ring under it pulses while the AI is thinking, and goes still when the answer is ready
+- the eyes are the status light: calm blue normally, red when the status badge is not green
+- clicking it opens the chat panel; clicking outside closes it, and the conversation stays
+- if Sabbir later has a picture he owns the rights to, drop it in `~/soc-console/` and the bubble points
+  at that file instead - one line to change
+
 ## System status bar (added 2026-12-08, Sabbir's request)
 A status display at the top of EVERY page that says "All systems online" ONLY when everything really
 works. If anything is broken, it does NOT say online: it names what is wrong.
@@ -328,3 +345,61 @@ event list.
 
 ### Next session
 Step 3: the Overview page, starting with the live logs panel (recent Sysmon events, auto-refreshing).
+
+## 2026-12-09 (after midnight): Step 3 - the Overview page (DONE)
+
+### What was built
+- `overview.py` - all the numbers, from five Splunk searches.
+- `console.css` + `overview.js` - the look and the drawing.
+- `main.py` - `/` is now the Overview instead of the "Hello" text, plus a new `/api/overview`.
+
+### Working inside the Splunk limits
+The read-only role may run **3 searches at a time** and the status bar already uses one, so the Overview
+runs its searches **two at a time**. One search does triple duty: `timechart span=1h` over **48 hours**
+gives the hourly wave, today's total AND yesterday's total for the "vs the 24 h before" figure, instead
+of three separate searches. The answer is kept for 60 seconds; "Check now" cannot force a refresh more
+often than every 10 seconds.
+
+### Honest failures (the same rule as the status bar)
+Each panel is filled by its own search. If one fails, that panel stays empty, a red strip at the top
+names it, and **the rest of the page still works**. No panel ever shows a zero it did not measure,
+because "zero events" and "I could not ask Splunk" mean completely different things.
+
+### The layout (Sabbir's reference, matched panel by panel)
+Left icon rail (Overview lit, the rest dimmed with the step they arrive at) · top chip bar with the lab
+subnet, range and indexes · the status badge, Check now, Log out and avatar in the same bar · the
+per-system lights as a strip under it · the hero with the lab map · a floating 24-hour activity card
+bottom-left · the Ask-the-AI bar centre-bottom (greyed until step 7) · right column: live event-rate
+dial, 24 h volume with hourly bars, a 2x2 "what the events are" grid, top event types and busiest
+hosts · four stat tiles · the 60-minute load chart · the last hour of Sysmon events.
+
+**The globe was deliberately not copied.** A world map of attack origins needs public IP addresses and
+this lab is `192.168.50.0/24`, so the hero is a **map of the lab itself**: the 5 VMs as nodes, coloured
+live from the status checks.
+
+### The map tells the truth about movement
+- both ends of a link green -> the teal pulse flows along it
+- either end red -> the link turns red and dashed and **the movement stops**
+- either end grey (check could not run) -> a plain dim line, no movement
+- the console cannot reach its own `/api/status` -> every node grey, everything still
+
+So a frozen link is a signal, not decoration. If win-target's forwarder dies, that node goes red and its
+link stops while you are looking at it.
+
+### New check: kali
+kali had no check, so its node would have sat grey for ever. Added `check_kali()`: a plain TCP knock on
+port 22 - no login, nothing sent - which answers "is the VM up". Caldera (port 8888) is reported in the
+detail but does NOT make the lab "not online", because Caldera is only started when it is needed, while
+a VM being off really is a problem. **The status bar now has 7 lines**: Splunk, win-target logs, Triage
+app, Local AI, DFIR-IRIS, Discord bot, kali.
+
+### Security kept the same
+- The three browser files are served by ONE route with an allow-list of exactly three names, so no one
+  can ask the console for another file on the disk (`.env`, a key).
+- Still no inline scripts (the page's CSP forbids them), and everything on the page is written with
+  `textContent`, never `innerHTML` - a program path inside a log line can never become code.
+- `/api/overview` needs the login, exactly like `/api/status`.
+
+### Next session
+Step 4: the Alerts page - AI verdict, IRIS case link, isolated or not. That also fills the empty slots
+on the Overview (alerts, AI verdicts, open cases).

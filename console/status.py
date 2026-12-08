@@ -11,6 +11,7 @@ import http.client
 import io
 import json
 import os
+import socket
 import ssl
 import subprocess
 import threading
@@ -25,6 +26,7 @@ SPLUNK_HOST = "192.168.50.30"
 # Splunk's API certificate, checked from both sides on 2026-12-08 (docs/06). Pinned: no other is trusted.
 SPLUNK_FINGERPRINT = "A21DC8BB7712CF2CCC8CE25318FFF3D73A288B58986694C28FC265F3D404113D"
 IRIS_HOST = "192.168.50.40"
+KALI_HOST = "192.168.50.50"
 IRIS_CERT = HERE / "tls" / "iris-cert.pem"      # the same certificate the triage app trusts
 CACHE_SECONDS = 20                               # never ask Splunk more often than this
 _cache = {"time": 0.0, "data": None}
@@ -152,6 +154,20 @@ def check_bot():
     return [result("Discord bot", "unknown", f"check did not work: {detail}")]
 
 
+def check_kali():
+    """Is the kali VM up? A plain knock on a port - no login, no password, nothing sent.
+    Caldera is reported but does not make the lab 'not online': it is started only when it is needed."""
+    try:
+        socket.create_connection((KALI_HOST, 22), timeout=5).close()
+    except OSError:
+        return [result("kali", "fail", "no answer on port 22 - VM off?")]
+    try:
+        socket.create_connection((KALI_HOST, 8888), timeout=5).close()
+    except OSError:
+        return [result("kali", "ok", "VM up (Caldera not running)")]
+    return [result("kali", "ok", "VM up, Caldera listening on 8888")]
+
+
 def get_status(force=False):
     """Run all checks at the same time; reuse the last answer if it is younger than CACHE_SECONDS."""
     with _lock:
@@ -159,7 +175,7 @@ def get_status(force=False):
             return _cache["data"]
         if force and _cache["data"] and time.time() - _cache["time"] < 5:
             return _cache["data"]                      # "Check now" spam protection: 5 s minimum
-        checks = [check_splunk_and_logs, check_triage_and_ai, check_iris, check_bot]
+        checks = [check_splunk_and_logs, check_triage_and_ai, check_iris, check_bot, check_kali]
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             results = [r for group in pool.map(lambda check: check(), checks) for r in group]
         online = all(r["state"] == "ok" for r in results)

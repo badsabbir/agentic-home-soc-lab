@@ -1,0 +1,152 @@
+/* SOC Console - Overview (step 3). Dark console look: one rounded panel, icon rail, teal accent. */
+:root{
+  --bg:#06100f; --panel:#0b1514; --card:#101d1c; --card2:#0c1817;
+  --line:#1d3330; --text:#ddeae8; --muted:#7e9a96;
+  --accent:#2ee6c5; --accent2:#19786c; --ok:#2ea043; --bad:#da3633; --unknown:#6e7681;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#123531 0%,var(--bg) 60%);
+  color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;min-height:100vh;padding:18px}
+h1,h2,h3{margin:0}
+
+.shell{display:grid;grid-template-columns:62px 1fr;gap:0;background:var(--panel);
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:calc(100vh - 36px)}
+
+/* ---- left icon rail ---- */
+.rail{background:#081211;border-right:1px solid var(--line);padding:14px 0;
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+.rail .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);margin-bottom:12px;
+  display:grid;place-items:center;color:#052220;font-weight:700}
+.rail a{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--muted);
+  text-decoration:none;border:1px solid transparent}
+.rail a:hover{color:var(--accent);border-color:var(--line);background:var(--card)}
+.rail a.on{color:#052220;background:var(--accent)}
+.rail a svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.rail .spacer{flex:1}
+
+/* ---- top bar ---- */
+.topbar{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);
+  flex-wrap:wrap}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 13px;
+  font-size:13px;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--text);font-weight:600}
+.topbar .grow{flex:1}
+.searchbox{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 12px;
+  display:flex;align-items:center;gap:8px;min-width:210px}
+.searchbox input{background:none;border:none;color:var(--text);outline:none;font-size:13px;width:100%}
+.searchbox input::placeholder{color:var(--muted)}
+#overall{font-weight:700;font-size:12px;letter-spacing:.4px;color:#031a18;background:var(--unknown);
+  border-radius:9px;padding:8px 13px;white-space:nowrap}
+#checked-at{color:var(--muted);font-size:12px}
+.iconbtn{background:var(--card);border:1px solid var(--line);border-radius:9px;color:var(--muted);
+  padding:8px 11px;font-size:13px;cursor:pointer}
+.iconbtn:hover{color:var(--accent);border-color:var(--accent2)}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,var(--accent),var(--accent2));
+  display:grid;place-items:center;color:#052220;font-weight:700;font-size:14px}
+
+/* ---- the per-system lights, under the top bar ---- */
+#checks{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px;margin:0;
+  border-bottom:1px solid var(--line);background:#081211}
+#checks li{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:5px 10px;font-size:12px}
+#checks strong{font-weight:600}
+#checks small{color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+/* ---- board ---- */
+.board{display:grid;gap:14px;padding:14px 18px 18px;
+  grid-template-columns:230px 1fr 320px;
+  grid-template-areas:"hero hero side" "tiles load side"}
+@media (max-width:1250px){
+  .board{grid-template-columns:1fr;grid-template-areas:"hero" "side" "tiles" "load"}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px}
+.card h2{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:1px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card h2 .note{letter-spacing:0;text-transform:none;font-weight:400;font-size:11px}
+
+/* ---- hero with the lab map ---- */
+.hero{grid-area:hero;position:relative;background:
+  radial-gradient(800px 420px at 55% 45%,rgba(46,230,197,.10),transparent 70%),var(--card2);
+  border:1px solid var(--line);border-radius:13px;padding:22px 24px;overflow:hidden;min-height:430px}
+.hero h1{font-size:30px;letter-spacing:.3px}
+.hero p.sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+#map{position:absolute;inset:56px 0 92px 0}
+#map svg{width:100%;height:100%;display:block}
+.node-label{font-size:11px;fill:var(--text)}
+.node-sub{font-size:9px;fill:#7e9a96}
+
+.askbar{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:min(620px,86%);
+  background:#0a1a19;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  display:flex;align-items:center;gap:10px}
+.askbar .q{flex:1;color:var(--muted);font-size:13px}
+.askbar .send{background:var(--accent);color:#052220;border:none;border-radius:8px;
+  padding:7px 12px;font-weight:700;font-size:13px;cursor:not-allowed;opacity:.85}
+.askbar .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:7px;
+  padding:4px 8px}
+
+.floatcard{position:absolute;left:24px;bottom:84px;width:250px;background:rgba(10,24,23,.92);
+  border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(3px)}
+.floatcard h3{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.floatcard svg{width:100%;height:58px;display:block;margin-top:10px}
+.floatcard .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+
+/* ---- right column ---- */
+.side{grid-area:side;display:flex;flex-direction:column;gap:14px}
+.gauge{display:grid;place-items:center}
+.gauge svg{width:100%;height:120px}
+.gauge .big{font-size:30px;font-weight:600;fill:var(--text)}
+.gauge .cap{font-size:10px;fill:var(--muted)}
+.trend .headline{font-size:22px;font-weight:600}
+.trend .headline span{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
+.trend svg{width:100%;height:78px;display:block;margin-top:10px}
+.mix{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mix div{background:var(--card);padding:11px 12px}
+.mix .k{font-size:11px;color:var(--muted);display:block;margin-bottom:5px}
+.mix .v{font-size:21px;font-weight:600}
+ul.bars{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+ul.bars .line{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+ul.bars .line .n{color:var(--muted)}
+ul.bars .track{background:#071211;border-radius:4px;height:6px;overflow:hidden}
+ul.bars .fill{background:var(--accent);height:100%;border-radius:4px}
+
+/* ---- bottom tiles and load chart ---- */
+.tiles{grid-area:tiles;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+.tile .k{font-size:11px;color:var(--muted)}
+.tile .v{font-size:25px;font-weight:600;margin-top:7px;line-height:1}
+.tile .v.accent{color:var(--accent)}
+.tile .d{font-size:11px;margin-top:6px;color:var(--muted)}
+.tile .d .up{color:var(--ok)}.tile .d .down{color:var(--bad)}
+.load{grid-area:load;display:flex;flex-direction:column}
+.load .headline{display:flex;align-items:baseline;gap:22px;flex-wrap:wrap}
+.load .headline b{font-size:26px;font-weight:600}
+.load .headline span{color:var(--muted);font-size:12px}
+#load-chart{flex:1;min-height:150px}
+#load-chart svg{width:100%;height:100%;display:block}
+
+table.events{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+table.events th{text-align:left;color:var(--muted);font-weight:600;font-size:10px;
+  text-transform:uppercase;letter-spacing:.8px;padding:0 10px 8px 0}
+table.events td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:top}
+table.events td.path{color:var(--muted);word-break:break-all}
+table.events td.code{color:var(--accent);white-space:nowrap}
+
+.problems{grid-area:hero;align-self:start;background:#2a1012;border:1px solid var(--bad);
+  border-radius:11px;padding:10px 14px;font-size:13px;margin-bottom:6px}
+.problems ul{margin:6px 0 0;padding-left:18px}
+.empty{color:var(--muted);font-size:12px}
+.later{color:var(--muted);font-size:11px;margin-top:10px}
+
+/* placement fixes */
+.problems{grid-area:auto;margin:12px 18px 0}
+.rail .soon{opacity:.42;cursor:not-allowed}
+.bottom{margin:0 18px 18px}
+
+/* layout tuning: keep the map clear of the floating card, give the tiles room */
+#map{inset:66px 8px 92px 300px}
+.floatcard{left:24px;bottom:84px;width:258px}
+.board{grid-template-columns:265px 1fr 320px}
+.tile .v{font-size:22px;word-break:break-word}
+@media (max-width:1250px){#map{inset:66px 8px 92px 8px}.floatcard{position:static;width:auto;margin-top:12px}}
