@@ -298,5 +298,33 @@ that with a normal key would give the console a full shell on case-bot - far too
 - Verified from ai-mw: the restricted command printed `active` (and "PTY allocation request failed", which
   is correct - the key is not allowed to open a terminal).
 
+### Design direction for the Overview page (chosen 2026-12-08)
+Sabbir picked a reference dashboard ("Security Operations Center", a designer's concept). What we copy
+and what we refuse:
+
+**Copy (all plain HTML and CSS, no new tools):** dark background with ONE accent colour; cards with soft
+borders; a filter bar across the top (time range, host, index); big-number tiles with a small
+change-since-yesterday line underneath; little sparkline charts inside the tiles; a narrow right-hand
+column of panels; and the floating ask-bar at the bottom - which is already step 7, the Ask-the-AI bubble.
+
+**Refuse:** every invented number in the reference - "983 active threat sources", "24,389 protected
+devices", "Security Score 98%", AI-confidence percentages. This lab has 5 VMs and one real log stream.
+A made-up gauge would break the rule the whole console is built on: say it only when it is true.
+Same reason the 3D globe goes - it is beautiful and tells you nothing. That space becomes the live
+event list.
+
+**Tiles that can hold real numbers, and where each one comes from:**
+| Tile | Source |
+|---|---|
+| Events last 24 h | Splunk, `sysmon` + `wineventlog` |
+| Alerts today / still open | triage app |
+| AI verdicts: malicious / suspicious / benign | triage app |
+| Open cases | DFIR-IRIS |
+| Isolated hosts | triage app + Discord bot |
+| Hosts reporting | the status checks built in step 2b |
+| Time from alert to AI verdict | triage app timestamps |
+| Events per hour, last 24 h (the wave chart) | Splunk `timechart` |
+| Top event codes / top processes | Splunk |
+
 ### Next session
 Step 3: the Overview page, starting with the live logs panel (recent Sysmon events, auto-refreshing).
