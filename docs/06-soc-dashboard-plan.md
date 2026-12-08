@@ -32,9 +32,25 @@ attack that no detection was written for yet.
   - PowerShell command lines, newest first
 - Anything useful found here is a candidate for a NEW detection in detections/
 
+## Floating "Ask the AI" bot (added 2026-12-08, Sabbir's request)
+- A small chat button that floats in the bottom-right corner of every tab (Overview, IP lookup, Hunt).
+  Click it and a chat box opens on top of the page; click again to close it.
+- Type a question, press Ask -> a custom Splunk command (e.g. `| askai question="..."`) sends it to the
+  local AI on ai-mw, and the answer shows in the box.
+- One question, one answer (it does not remember earlier questions). The back-and-forth conversation
+  stays in Discord (Phase 7).
+- Same safety rules as Phase 5: answers only from real lab data, the code checks what the AI wrote,
+  and the AI never takes actions (isolating a host stays a human button press).
+- Needs a new endpoint in the triage app (e.g. `POST /ask`) with its own secret, like LOOKUP_TOKEN.
+- Build order: AFTER the IP lookup tab, because it reuses the same custom-command method.
+- To test when we get there: Dashboard Studio has no built-in floating chat window. Options on
+  Splunk 10.6: (a) a corner panel that a button shows/hides, (b) a classic dashboard with a small
+  script for a real floating bubble, (c) a custom app page. Pick the one that works cleanly and keeps
+  the repo as the source of truth.
+
 ## Principle
 The dashboard answers "what is happening" (Overview), "is this IP bad" (IP lookup) and
-"let me go looking" (Hunt). Alerts push to Discord; the dashboard is for pulling.
+"let me go looking" (Hunt), and the floating bot answers "explain this to me". Alerts push to Discord; the dashboard is for pulling.
 
 ## Open items carried into Phase 6 (as of 2026-12-08)
 - win-target's `splunk-winevtlog` helper keeps stopping while the service still shows Running and
