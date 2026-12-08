@@ -95,7 +95,7 @@ The dashboard answers "what is happening" (Overview), "is this IP bad" (IP looku
   `_internal` logs still arrive. Workaround each time: `Restart-Service SplunkForwarder`.
   Mitigation applied: `sc.exe config SplunkForwarder start= delayed-auto`. ROOT CAUSE STILL UNKNOWN.
   The silent-host detection (every 5 min, using `max(_indextime)`) is what catches it.
-- Startup helper script: still to write. Auto-starting the VMs is deliberately deferred.
+- Startup helper script: DONE 2026-12-08 - `scripts/Start-SocLab.cmd`, see docs/lab-startup.md (starts the 5 VMs, checks everything, ALL SYSTEMS ONLINE only if all pass).
 - siem disk is down to about 6.8 GB free.
 - siem and Kali both boot to a desktop they do not need. Switching them to `multi-user.target`
   (text-only) frees RAM; the laptop runs near 98% with all 5 VMs up.
@@ -205,3 +205,9 @@ any other certificate. Checked from BOTH sides - they match:
 ### Next session
 Step 4c: the first tiny version of the console on ai-mw (FastAPI, port 8080, one "Hello" page),
 then the login page.
+
+## 2026-12-08 (early morning): lab startup script built
+Not part of the dashboard, but it closes an open item: `scripts/Start-SocLab.cmd` starts the 5 VMs one by
+one, starts Caldera, checks every service and says ALL SYSTEMS ONLINE only if everything passed.
+SSH keys were set up for it (laptop key + ssh-agent, all 5 VMs). Full write-up: docs/lab-startup.md.
+Result: ALL SYSTEMS ONLINE (13/13) with the VMs already running; cold start still to test.
