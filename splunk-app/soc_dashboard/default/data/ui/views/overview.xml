@@ -1,0 +1,22 @@
+<dashboard version="2" theme="dark">
+  <label>Overview</label>
+  <definition><![CDATA[
+{
+  "title": "Overview",
+  "visualizations": {
+    "viz_note": {
+      "type": "splunk.markdown",
+      "options": { "markdown": "## Overview\nComing soon - Phase 6." }
+    }
+  },
+  "dataSources": {},
+  "layout": {
+    "type": "absolute",
+    "options": { "width": 1440, "height": 300 },
+    "structure": [
+      { "item": "viz_note", "type": "block", "position": { "x": 20, "y": 20, "w": 600, "h": 120 } }
+    ]
+  }
+}
+  ]]></definition>
+</dashboard>
