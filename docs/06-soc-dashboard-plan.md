@@ -140,3 +140,51 @@ Decision:
 
 ### Next session
 Overview tab, starting with the live logs panel (recent Sysmon / Suricata events, auto-refreshing).
+
+## 2026-12-08 (late night): SOC Console Part 1 - safe connection to Splunk (DONE)
+
+### Which indexes exist (last 7 days, as admin)
+`_internal` 683,863 · `_introspection` 354,587 · `_audit` 73,596 · `sysmon` 36,853 · `wineventlog` 10,722 ·
+`_configtracker` 989 · `_telemetry` 3.
+The console needs only **sysmon, wineventlog, _internal** (`_internal` tells "forwarder dead" apart from
+"forwarder alive but logs stopped" - the recurring win-target problem).
+**Finding: there is NO Suricata index** - no Suricata events reached Splunk in 7 days. Check this when
+building the Overview tab.
+
+### Role `console_readonly` (least privilege: start from zero, add only what is needed)
+- Inheritance: none. Capabilities: only `search` (no `rtsearch`, so no real-time searches).
+- Indexes allowed AND default: `sysmon`, `wineventlog`, `_internal`.
+- Resources: standard role search limit 3, real-time limits 1, user search limit 3, disk 100 MB
+  (protects siem, which has ~6.4 GB free). Trap: in these boxes **0 means UNLIMITED**, not zero.
+
+### Account `svc_console` (service account = an account for a program, not a person)
+- Role: ONLY `console_readonly`. Trap: Splunk pre-selects the `user` role - it had to be moved out.
+- "Require password change on next login": unticked (a program cannot change its own password).
+- Password: 32 random characters from `openssl rand -base64 24`. Never typed in a command or chat.
+
+### Tests from ai-mw (all passed)
+- Splunk API reachable: `https://192.168.50.30:8089/services` -> `401` (reachable, asks for login).
+- Real search as svc_console (`--user svc_console`, curl asks for the password so it is not saved in
+  shell history) via `/services/search/jobs/export`: 3 live sysmon events from win-target (EventCode 7).
+- Limit 1 - `index=_audit` -> no results at all (admin sees 73,596). Splunk shows forbidden indexes as empty.
+- Limit 2 - try to create an admin account via `/services/authentication/users` -> **HTTP 403**.
+  So a stolen svc_console password can only read 3 indexes; it cannot create users or change anything.
+
+### Secret storage on ai-mw
+`~/soc-console/.env` (separate from `~/triage-app`), locked BEFORE the password was added:
+`touch .env && chmod 600 .env` -> `-rw------- sabbir` (73 bytes = 2 lines incl. a 32-char password).
+Contains SPLUNK_USER and SPLUNK_PASSWORD. Written with `nano`, never with `echo` (shell history).
+
+### Splunk certificate: pinned instead of `--insecure`
+Splunk's API certificate is self-signed, so the console will **pin** its SHA-256 fingerprint and refuse
+any other certificate. Checked from BOTH sides - they match:
+- from ai-mw over the network: `openssl s_client -connect 192.168.50.30:8089 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -subject -enddate`
+- on siem from the file: `sudo openssl x509 -in /opt/splunk/etc/auth/server.pem -noout -fingerprint -sha256 -subject -enddate`
+- Fingerprint: `A2:1D:C8:BB:77:12:CF:2C:CC:8C:E2:53:18:FF:F3:D7:3A:28:8B:58:98:66:94:C2:8F:C2:65:F3:D4:04:11:3D`
+- Subject `CN=SplunkServerDefaultCert, O=SplunkUser`, valid until 2029-11-19.
+  (Not a secret. If Splunk's certificate is ever replaced, the console will stop connecting until the
+  new fingerprint is checked the same way and updated.)
+
+### Next session
+Step 4c: the first tiny version of the console on ai-mw (FastAPI, port 8080, one "Hello" page),
+then the login page.
