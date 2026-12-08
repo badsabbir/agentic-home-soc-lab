@@ -3,6 +3,31 @@
 A single Splunk dashboard that an analyst actually works from, instead of typing searches by hand.
 Written down 2026-12-08. Nothing here is built yet - this is the shape to build.
 
+## DECISION 2026-12-08: a separate dashboard, not inside Splunk (option B)
+Sabbir chose to build the dashboard as its own web app ("SOC Console") instead of a Splunk dashboard.
+Why: full design freedom, one screen for ALL tools (Splunk + AI verdicts + IRIS cases + isolation
+status), a real floating "Ask the AI" bubble, and a stronger portfolio piece.
+Accepted costs: more code to build, security is our job, free-form hunting is weaker than Splunk's own
+search (Splunk stays one click away for deep digging).
+
+How it will be built:
+- Runs on **ai-mw (192.168.50.20)** as its OWN service on its own port (e.g. 8080), separate from the
+  triage app (port 8000), so a dashboard bug can never stop alert triage. No new VM.
+- Server side: Python + FastAPI (same as the triage app). Page side: HTML, CSS and JavaScript.
+- Where the data comes from:
+  - Splunk: through Splunk's REST API (port 8089) with a **read-only** Splunk account
+  - triage app: AI reports, alert status, `/ip/{ip}` lookups, and later a new `/ask` endpoint
+  - DFIR-IRIS: cases and alerts, through its API
+- Security rules: login required; reachable only from the lab network; Splunk account can only read;
+  all secrets in `.env` (never in the repo). Version 1 is **read-only**: isolate/release stay in
+  Discord, so the dashboard cannot change anything.
+- The tabs below (Overview, IP lookup, Hunt) stay the same idea, plus an **Alerts** page (AI verdict,
+  IRIS case link, isolated or not) and the floating Ask-the-AI bubble on every page.
+- Build order: (1) read-only Splunk account + test a search from ai-mw, (2) empty web app with login,
+  (3) Overview, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
+- The Splunk app skeleton built earlier today (`splunk-app/soc_dashboard`) is no longer the main
+  dashboard. Kept for now; decide later whether to keep it (e.g. for saved hunt searches) or remove it.
+
 ## Tab 1 - Overview
 - Live logs panel (recent Sysmon / Suricata events, auto-refreshing)
 - Alert counts: how many fired today, by detection name
@@ -35,18 +60,14 @@ attack that no detection was written for yet.
 ## Floating "Ask the AI" bot (added 2026-12-08, Sabbir's request)
 - A small chat button that floats in the bottom-right corner of every tab (Overview, IP lookup, Hunt).
   Click it and a chat box opens on top of the page; click again to close it.
-- Type a question, press Ask -> a custom Splunk command (e.g. `| askai question="..."`) sends it to the
-  local AI on ai-mw, and the answer shows in the box.
+- Type a question, press Ask -> the dashboard sends it to the local AI on ai-mw (through the triage
+  app), and the answer shows in the bubble.
 - One question, one answer (it does not remember earlier questions). The back-and-forth conversation
   stays in Discord (Phase 7).
 - Same safety rules as Phase 5: answers only from real lab data, the code checks what the AI wrote,
   and the AI never takes actions (isolating a host stays a human button press).
 - Needs a new endpoint in the triage app (e.g. `POST /ask`) with its own secret, like LOOKUP_TOKEN.
-- Build order: AFTER the IP lookup tab, because it reuses the same custom-command method.
-- To test when we get there: Dashboard Studio has no built-in floating chat window. Options on
-  Splunk 10.6: (a) a corner panel that a button shows/hides, (b) a classic dashboard with a small
-  script for a real floating bubble, (c) a custom app page. Pick the one that works cleanly and keeps
-  the repo as the source of truth.
+- In the separate dashboard this is a normal floating chat bubble (bottom-right), on every page.
 
 ## Principle
 The dashboard answers "what is happening" (Overview), "is this IP bad" (IP lookup) and
