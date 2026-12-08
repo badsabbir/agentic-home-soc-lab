@@ -44,15 +44,42 @@ flowchart LR
 - [ ] **Phase 3:** the local AI that writes reports (in progress)
   - [x] Local AI installed (Ollama, model Llama 3.1 8B), reachable only from inside its own virtual computer
   - [x] Tested: wrong from memory, correct when given the facts, says "Not in the facts" when it doesn't know
-  - [ ] Playbooks the AI reads for each alert
-  - [ ] Small app that receives Splunk alerts and asks the AI for a report
-- [ ] **Phase 4:** the incident logbook and the Discord Isolate button
+  - [ ] Playbooks the AI reads for each alert (T1033 and T1059.001 done)
+  - [x] Small app that receives Splunk alerts and asks the AI for a report
+  - [x] Runs as a service: starts by itself, and a small database (SQLite) makes sure no alert is lost when it restarts
+  - [x] **Live test passed (27 Nov 2026):** attack at 13:10, Splunk alert at 13:20, AI report at 13:23, with nobody touching anything
+- [x] **Phase 4:** the incident logbook and the Discord Isolate button
+  - [x] Incident logbook (DFIR-IRIS) installed, with its own certificate and reachable only from the laptop and the AI computer
+  - [x] Every AI report becomes an IRIS alert automatically
+  - [x] Discord bot posts each new alert with **Isolate** and **Dismiss** buttons; permission levels (owner, responder, analyst), "are you sure?" confirmations that expire after 60 seconds, and every action recorded in a `#soc-audit` channel and an audit file
+  - [x] 34 automated tests check the safety promises in under a second, and a mock mode runs the app without the AI
+  - [x] **Isolate** really cuts the computer off the network (except from Splunk), and **Release** undoes it; both checked on the computer itself
 - [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
-- [ ] **Phase 6:** chat with the bot in Discord
+- [ ] **Phase 6:** a custom SOC dashboard in Splunk
+  - Alerts per day by severity, top alerts, and which detections are too noisy
+  - Time to detect: from the attack to the alert
+  - AI decisions (Close, Escalate, Need more data) and how often the code safety rules had to overrule the AI
+  - Detection coverage: which MITRE ATT&CK techniques were tested, caught or missed
+  - Health: is every virtual computer still sending logs? A silent computer is suspicious
+  - The AI reports are sent back into Splunk so they can be charted next to the alerts
+  - A live logs panel: the latest events from every virtual computer, with filters for host, user and event type
+  - An IP lookup tab: every outside IP address the lab talked to, with the host, first and last time seen and number of connections
+    - A **Check** button next to each IP asks the triage app whether the address is known to be bad (the lookup itself is built and tested: see docs/03-ai-analyst.md)
+    - It checks my own local blocklist first (free public lists such as abuse.ch, saved in the lab database), so it works offline
+    - Then, only when I click, free online services: AbuseIPDB (1,000 checks a day) and VirusTotal (500 a day, 4 a minute, personal use only)
+    - Results are saved so the same IP isn't checked twice in a day, and the AI can use them as facts in its report
+    - Safety: private lab addresses (192.168.x.x, 10.x.x.x, 127.x.x.x) are never sent outside, and the API keys stay in `.env`, never in this repo
+  - Free space for my own custom panels, added over time as the lab grows
+- [ ] **Phase 7:** chat with the bot in Discord
   - Ask questions like *"What else happened on win-target in the last hour?"*
   - The app looks up the real answer in Splunk first, then the AI explains it in plain words
   - Read-only: chat can never isolate a computer. That stays a button a person presses.
   - Only the lab owner can use it, and answers stay short because they pass through Discord's servers
+- [ ] **Final: the demo** (after everything else is finished)
+  - Video-game style: the lab as a game world, the attacker as the enemy, the defences as guards and shields, and the viewer can play the analyst who decides
+  - A short animated film (1–2 minutes): the attack travels across the five virtual computers, Splunk catches it, the AI triages it, IRIS opens a case and a human clicks Isolate in Discord
+  - An interactive web page: click each computer to see what runs on it and which problems were solved
+  - A real screen recording of a live attack, as proof that it actually works
 
 ---
 
@@ -87,9 +114,10 @@ Each step has its own guide with every command explained in plain words.
 | 1 | Create the five virtual computers and their private network | [docs/01-vm-setup.md](docs/01-vm-setup.md) |
 | 2 | Install Splunk, Sysmon and the log forwarder | [docs/02-splunk-sysmon.md](docs/02-splunk-sysmon.md) |
 | 3 | The local AI | coming soon |
-| 4 | Incident logbook and Discord | coming soon |
+| 4 | Incident logbook and Discord | [docs/04-iris-discord.md](docs/04-iris-discord.md) |
 | 5 | Practice attacks | coming soon |
-| 6 | Chat with the bot | planned |
+| 6 | Custom SOC dashboard | planned |
+| 7 | Chat with the bot | planned |
 
 The guides also list **what went wrong and how I fixed it**, because that is where most of the learning happened.
 
@@ -108,6 +136,18 @@ A **virtual computer** (virtual machine, or VM) is a complete computer that runs
 | soc-attacker | Kali Linux, plays the attacker | 192.168.50.50 |
 
 All five sit on a **private network** (`192.168.50.x`) that your home devices cannot see. Each one also has a second connection used only to download updates.
+
+---
+
+## Growing the lab later
+
+The lab is built so more victims and users can be added without rewriting any detection: alerts and playbooks work for any host name.
+
+1. **More victims on the same laptop (free):** turn off the virtual computers a test doesn't need, use **linked clones** (a copy that shares the original's disk, so it takes only a few GB) and **snapshots** (save a clean state, attack, roll back). Small Linux victims need only 1–2 GB of memory. New victims take the next free addresses (`192.168.50.11`, `.12`, ...) and get the same Sysmon and forwarder setup.
+2. **Real users with Active Directory:** add a Windows Server **domain controller** (the server that manages users and computers in a company, free 180-day evaluation) and join the victims to it. This makes company-style attacks testable, such as password guessing and new admin accounts, which are everyday SOC alerts.
+3. **More hardware when memory runs out:** move the lab to a used mini PC with 64 GB of memory running **Proxmox** (free software for running many virtual computers on a small home server).
+
+Plan: finish Phases 4 and 5 first, then Active Directory, then hardware only if memory becomes the limit.
 
 ---
 

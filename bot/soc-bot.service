@@ -1,0 +1,31 @@
+# Agentic Home SOC Lab - Discord bot as a service on case-bot
+# Install: sudo cp soc-bot.service /etc/systemd/system/
+#          sudo systemctl daemon-reload
+#          sudo systemctl enable --now soc-bot
+# Logs:    journalctl --unit soc-bot --follow
+
+[Unit]
+Description=Agentic Home SOC Lab Discord bot
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+User=sabbir
+Group=sabbir
+WorkingDirectory=/home/sabbir/soc-bot
+# Discord token and IRIS key are read from .env (chmod 600), never written in this file
+EnvironmentFile=/home/sabbir/soc-bot/.env
+ExecStart=/home/sabbir/soc-bot/.venv/bin/python bot.py
+# If Discord or IRIS is not reachable yet (for example at boot), try again
+Restart=on-failure
+RestartSec=10
+
+# Safety: the bot can only write its own small database in data/
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/sabbir/soc-bot/data
+
+[Install]
+WantedBy=multi-user.target

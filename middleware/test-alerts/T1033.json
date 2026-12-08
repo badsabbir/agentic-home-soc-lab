@@ -1,0 +1,1 @@
+{"search_name":"T1033 Account discovery burst","result":{"_time":"1796678000.000","host":"win-target","User":"WIN-TARGET\\labadmin","different_tools":"2","tools":["whoami.exe","wmic.exe"],"commands":["whoami","wmic useraccount get /ALL"],"count":"3"}}

@@ -1,0 +1,1 @@
+{"search_name":"T1087 PowerShell discovery burst","result":{"_time":"1796678000.000","host":"win-target","kinds_of_discovery":"4","what":"accounts processes shares system-network","started_by":"C:\\CalderaAgent\\splunkd.exe"}}

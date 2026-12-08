@@ -1,0 +1,158 @@
+"""Automated tests for the triage app (middleware/main.py).
+
+They run without the lab: no Ollama, no IRIS, no internet (mock mode and fake services).
+Run on ai-mw, in ~/triage-app with the venv active:
+    pip install pytest
+    python -m pytest -v test_main.py
+"""
+import importlib
+import json
+import sys
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+SECRET = "test-webhook-secret"
+LOOKUP = "test-lookup-token"
+
+
+@pytest.fixture
+def app_module(tmp_path, monkeypatch):
+    """A fresh copy of the app in an empty temporary folder, in mock mode, IRIS switched off."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("LOOKUP_TOKEN", LOOKUP)
+    monkeypatch.setenv("AI_BACKEND", "mock")
+    monkeypatch.setenv("IRIS_URL", "")
+    monkeypatch.setenv("ABUSEIPDB_KEY", "a")
+    monkeypatch.setenv("VIRUSTOTAL_KEY", "v")
+    (tmp_path / "playbooks").mkdir()
+    (tmp_path / "playbooks" / "T1033-account-discovery.md").write_text("# test playbook")
+    sys.modules.pop("main", None)
+    module = importlib.import_module("main")
+    yield module
+    sys.modules.pop("main", None)
+
+
+T1033_ALERT = {"search_name": "T1033 Account discovery burst",
+               "result": {"host": "win-target", "User": "WIN-TARGET\\labadmin", "_time": "1795783307.091"}}
+
+
+# ---------------------------------------------------------------- webhook security
+
+def test_webhook_refuses_missing_or_wrong_secret(app_module):
+    with TestClient(app_module.app) as client:
+        assert client.post("/webhook/splunk", json=T1033_ALERT).status_code == 401
+        assert client.post("/webhook/splunk?token=wrong", json=T1033_ALERT).status_code == 401
+
+
+def test_webhook_accepts_and_triages(app_module):
+    with TestClient(app_module.app) as client:
+        reply = client.post(f"/webhook/splunk?token={SECRET}", json=T1033_ALERT)
+        assert reply.status_code == 200 and reply.json()["received"] is True
+        app_module.work_queue.join()   # wait for the worker
+    stamp = reply.json()["saved_as"].split("/")[-1].removesuffix(".json")
+    report = json.loads(open(f"reports/{stamp}.json").read())
+    assert report["status"] == "ok"
+    assert report["ai"]["severity_reason"].startswith("MOCK MODE")
+
+
+# ---------------------------------------------------------------- code safety rules
+
+def test_safety_rules_overrule_mock_low_close(app_module):
+    """The mock AI says Low / Close with open questions: the code must not allow that."""
+    with TestClient(app_module.app) as client:
+        reply = client.post(f"/webhook/splunk?token={SECRET}", json=T1033_ALERT)
+        app_module.work_queue.join()
+    stamp = reply.json()["saved_as"].split("/")[-1].removesuffix(".json")
+    report = json.loads(open(f"reports/{stamp}.json").read())
+    assert report["ai"]["decision"] == "Need more data"
+    assert report["ai"]["severity"] == "Medium"          # T1033's minimum
+    assert len(report["safety_changes"]) == 2
+
+
+def test_safety_rules_keep_a_good_report(app_module):
+    report = {"severity": "High", "decision": "Escalate", "questions_to_answer": ["x"]}
+    assert app_module.apply_safety_rules(report, "Medium") == []
+    assert report["severity"] == "High" and report["decision"] == "Escalate"
+
+
+def test_unknown_alert_is_never_sent_to_the_ai(app_module):
+    with TestClient(app_module.app) as client:
+        reply = client.post(f"/webhook/splunk?token={SECRET}", json={"search_name": "Something new"})
+        app_module.work_queue.join()
+    stamp = reply.json()["saved_as"].split("/")[-1].removesuffix(".json")
+    report = json.loads(open(f"reports/{stamp}.json").read())
+    assert "AI not asked" in report["status"] and "ai" not in report
+
+
+# ---------------------------------------------------------------- facts for the AI
+
+def test_epoch_time_becomes_a_readable_date(app_module):
+    facts = app_module.build_facts(T1033_ALERT)
+    assert "1795783307" not in facts
+    assert "time: 2026-" in facts
+    assert "WIN-TARGET/labadmin" in facts               # backslash replaced
+
+
+# ---------------------------------------------------------------- no alert is lost
+
+def test_interrupted_alert_is_picked_up_at_start(app_module):
+    with TestClient(app_module.app) as client:
+        reply = client.post(f"/webhook/splunk?token={SECRET}", json=T1033_ALERT)
+        app_module.work_queue.join()
+    stamp = reply.json()["saved_as"].split("/")[-1].removesuffix(".json")
+    # Pretend the app was stopped in the middle of this alert
+    app_module.set_status(stamp, "running")
+    assert stamp in app_module.unfinished_alerts()
+    with TestClient(app_module.app):
+        app_module.work_queue.join()
+    assert stamp not in app_module.unfinished_alerts()
+
+
+# ---------------------------------------------------------------- IP lookup
+
+@pytest.mark.parametrize("address", ["192.168.50.10", "10.0.0.1", "127.0.0.1", "169.254.1.1", "::1",
+                                     "203.0.113.9"])   # the last one is a documentation-only range
+def test_private_addresses_never_leave(app_module, address):
+    with TestClient(app_module.app) as client:
+        reply = client.get(f"/ip/{address}?token={LOOKUP}")
+    assert reply.status_code == 400 and "never sent" in reply.json()["detail"]
+
+
+def test_ip_lookup_needs_its_own_token(app_module):
+    with TestClient(app_module.app) as client:
+        assert client.get("/ip/8.8.8.8").status_code == 401
+        assert client.get(f"/ip/8.8.8.8?token={SECRET}").status_code == 401   # webhook secret is not enough
+
+
+def test_ip_lookup_and_cache(app_module, monkeypatch):
+    calls = []
+
+    def fake_services(request):
+        calls.append(str(request.url))
+        if "abuseipdb" in str(request.url):
+            return httpx.Response(200, json={"data": {"abuseConfidenceScore": 100, "totalReports": 300}})
+        return httpx.Response(200, json={"data": {"attributes": {"last_analysis_stats": {"malicious": 7}}}})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(app_module.httpx, "AsyncClient",
+                        lambda **kw: real_client(transport=httpx.MockTransport(fake_services), **kw))
+    with TestClient(app_module.app) as client:
+        first = client.get(f"/ip/45.33.32.156?token={LOOKUP}").json()
+        second = client.get(f"/ip/45.33.32.156?token={LOOKUP}").json()
+    assert first["verdict"] == "malicious" and first["from_cache"] is False
+    assert second["from_cache"] is True
+    assert len(calls) == 2                                   # one call per service, then the cache
+
+
+@pytest.mark.parametrize("abuse, vt, expected", [
+    ({"status": "ok", "abuse_score": 0}, {"status": "ok", "malicious": 1, "suspicious": 0}, "no known bad reputation"),
+    ({"status": "ok", "abuse_score": 0}, {"status": "ok", "malicious": 2, "suspicious": 0}, "suspicious"),
+    ({"status": "ok", "abuse_score": 20}, {"status": "ok", "malicious": 0, "suspicious": 0}, "suspicious"),
+    ({"status": "ok", "abuse_score": 100}, {"status": "ok", "malicious": 0, "suspicious": 0}, "malicious"),
+    ({"status": "failed: x"}, {"status": "not configured"}, "unknown"),
+])
+def test_ip_verdicts(app_module, abuse, vt, expected):
+    assert app_module.ip_verdict(abuse, vt) == expected

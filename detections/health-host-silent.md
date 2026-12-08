@@ -1,0 +1,45 @@
+# Detection: Host silent (no Sysmon for 15 minutes)
+
+**Why it exists:** from 27/11 22:42 to 02/12 20:11, win-target sent **no** security logs. Sysmon and the forwarder were running and the forwarder's own health logs kept arriving, but its event-log reader (`splunk-winevtlog`) had not started. For five days every detection was blind on that computer and nothing said so. Stopping log collection is also an attacker technique: **T1562.001** (disable or modify tools, for example stopping the forwarder) and **T1562.002** (disable Windows event logging).
+
+**Data:** `index=sysmon`, every computer that sent Sysmon events in the last 24 hours.
+
+```spl
+| tstats max(_indextime) as last_received where index=sysmon by host
+| eval minutes_silent = round((now() - last_received) / 60)
+| eval last_received = strftime(last_received, "%Y-%m-%d %H:%M:%S")
+| where minutes_silent > 15
+```
+
+| Piece | Meaning |
+| --- | --- |
+| `tstats max(_indextime) ... by host` | very fast: reads only Splunk's index summaries, gives the moment Splunk last **received** a Sysmon event from each computer |
+| `now() - last_received` | seconds since we last heard from it, `/ 60` for minutes |
+| `where minutes_silent > 15` | only the computers silent for more than 15 minutes |
+
+**Why `_indextime` (received) and not `_time` (happened):** a stopped forwarder **catches up** when it starts again and sends the missed events with their original times. Measured by `_time`, the gap fills in afterwards and looks smaller than it was. "Is it still sending?" is about when Splunk received data.
+
+## Alert settings
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Name | `Health - Host silent (no Sysmon 15 min)` | |
+| Schedule | cron `*/5 * * * *`, time range last 24 hours | every 5 minutes, so no outage longer than 15 minutes slips between two checks; a computer must have sent something in the last day to be "known" |
+| Trigger | for each result | one alert per silent computer |
+| Throttle | field `host`, 2 hours | a computer switched off at night gives one alert per 2 hours, not one every 15 minutes |
+| Action | Add to Triggered Alerts, severity Medium | |
+
+**Worst-case delay:** about 20 minutes (15 minutes of silence + up to 5 minutes until the next run).
+
+## Testing log
+
+| Date | Test | Detected? | Notes |
+| --- | --- | --- | --- |
+| 2026-12-02 20:55 | `Stop-Service SplunkForwarder` on win-target (what an attacker would do) | **No** (missed) | Splunk received nothing from 20:53 to 21:11, then 207 events at once at 21:12 (the forwarder catching up). The alert ran at 21:00 (silent 8 min) and 21:15 (already back): a 20-minute outage slipped **between two checks** of the first version (`_time`, every 15 min). Fixed: `_indextime`, every 5 min. |
+| | Retest with the fixed version | | to do |
+
+## Known weaknesses
+
+- Only computers seen in the last 24 hours are checked; one silent for longer drops off the list. A fixed list of expected computers (a lookup) would fix that.
+- It watches Sysmon only. A computer that sends Sysmon but no Windows logs (or the other way round) is not caught.
+- A switched-off lab computer also triggers it. In a real SOC that is still worth a look.
