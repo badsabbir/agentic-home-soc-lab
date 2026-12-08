@@ -89,3 +89,56 @@ Still to do: a cold start test (all VMs off -> double-click -> ALL SYSTEMS ONLIN
 Observation: `wineventlog 0` in the last 10 min in every run (04:40-05:10) while sysmon flowed
 (123-172). Possibly night-time quiet; if it also happens in the daytime, it is a lead for the
 recurring forwarder problem.
+
+## Cold start test (2026-12-08) - and the two problems it found
+
+All 5 VMs off, double-click `Start-SocLab.cmd`, result: **ALL SYSTEMS ONLINE**. Two problems had to be
+fixed first.
+
+8. **`vmrun start <vmx> nogui` answers "Error: Unknown error"** on some VMs (case-bot, win-target, kali)
+   even though the VM is fine. Starting the same VM with `gui` instead works every time. Fix: the script
+   tries `nogui` first and, on that error, retries once with `gui`. Side effect: those VMs show their
+   window - harmless, and it is still one double-click.
+9. **"could not reach win-target over SSH" was really a timeout.** The real cause: after a reboot the
+   `SplunkForwarder` service gets stuck in **StartPending** and Windows logs **event 7022**
+   ("the service hung on starting"); minutes later it reaches Running on its own. The old script gave up
+   and reported a dead VM. Fixes:
+   - the script now tells "no answer in time" apart from "ssh refused" (two different causes, two
+     different messages),
+   - if the forwarder is StartPending it **waits** up to 300 s instead of restarting a service that is
+     already starting,
+   - the restart, when it is really needed, gets 180 s instead of the default 30 s.
+   This is a second symptom of the known win-target forwarder problem; root cause still unknown.
+
+Observation repeated in daylight: `wineventlog` is simply **low volume** (sometimes 0, once 4 events in
+10 minutes) while `sysmon` flows normally. So 0 in a 10-minute window is not proof that the forwarder is
+broken - only `_internal` going quiet is.
+
+## Terminal tabs (added 2026-12-08)
+
+When - and only when - every check passed, the script opens Windows Terminal with **6 tabs**: one SSH
+session per VM (siem, ai-mw, case-bot, win-target, kali) and a sixth "laptop" tab that starts in the repo
+folder. So the lab is ready to work in, not just running.
+- Each VM tab ends with `exit 0`, otherwise a closed SSH session left a dead tab showing
+  "exit code 0xffffffff".
+- `-NoTerminals` skips the tabs; `-NoBrowser` skips opening Splunk/IRIS/Caldera/SOC Console.
+
+## Shutdown script (Stop-SocLab)
+
+`scripts\Stop-SocLab.cmd` - the mirror image, in reverse order (kali, win-target, case-bot, ai-mw, siem),
+so the SIEM is the last one to go and keeps collecting until the end.
+- Caldera is asked to stop first (a polite `SIGINT`, the same as Ctrl+C), then each VM gets
+  `vmrun stop <vmx> soft`, which is "shut down properly", not "pull the plug".
+- Windows fallback: if `vmrun stop soft` does not work on win-target, the script sends
+  `Stop-Computer -Force` over SSH instead.
+- It waits up to 180 s per VM and ends with **ALL LAB VMs ARE OFF** only when they really are.
+- `-Force` does a hard stop, but only after typing YES in full.
+- The terminal tabs close one by one as each VM goes off.
+- Every run is written to `scripts\logs\shutdown-<date>.log` (the `logs` folder is in `.gitignore`).
+
+## Questions answered along the way
+
+- **Does VMware Workstation have to be open?** No. `vmrun` starts and stops the VMs on its own; the
+  Workstation window is only a viewer.
+- **What if I need the screen of one VM?** Open VMware Workstation and double-click that VM, or start it
+  with `vmrun start "<path to .vmx>" gui`. The script's `nogui` only hides the window; the VM is the same.

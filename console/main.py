@@ -1,4 +1,4 @@
-"""SOC Console - step 5: login page.
+"""SOC Console - step 2b: login + system status bar.
 
 Nothing is shown without logging in (except /health, which only says the app is alive).
 The password is never stored: .env holds only its scrypt hash (made by make_password.py).
@@ -8,15 +8,17 @@ import hmac
 import logging
 import os
 import time
-from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 
-load_dotenv(Path(__file__).with_name(".env"))
+from status import get_status
+
+HERE = Path(__file__).parent
+load_dotenv(HERE / ".env")
 PASSWORD_HASH = os.environ.get("CONSOLE_PASSWORD_HASH", "")
 SESSION_SECRET = os.environ.get("CONSOLE_SESSION_SECRET", "")
 if not PASSWORD_HASH.startswith("scrypt:") or len(SESSION_SECRET) < 32:
@@ -62,15 +64,40 @@ def logged_in(request: Request) -> bool:
     return request.session.get("user") == "sabbir"
 
 
-STYLE = ("body{background:#111;color:#eee;font-family:sans-serif;padding:40px}"
-         "input,button{font-size:16px;padding:8px;margin:4px 0}"
-         ".err{color:#ff6b6b}.box{max-width:360px}")
+STYLE = """
+body{background:#0d1117;color:#e6edf3;font-family:sans-serif;margin:0}
+main{padding:24px 32px}
+input,button{font-size:16px;padding:8px;margin:4px 0}
+button{cursor:pointer}
+.err{color:#ff7b72}.box{max-width:360px;padding:40px}
+#statusbar{background:#161b22;border-bottom:1px solid #30363d;padding:12px 32px}
+#statusbar .top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#overall{color:#fff;font-weight:bold;padding:6px 14px;border-radius:6px;background:#6e7681}
+#checked-at{color:#8b949e;font-size:14px}
+#checks{list-style:none;display:flex;flex-wrap:wrap;gap:10px;padding:0;margin:10px 0 0}
+#checks li{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:6px 10px;display:flex;align-items:center;gap:8px}
+#checks small{color:#8b949e}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.right{margin-left:auto}
+"""
+
+STATUS_BAR = """<div id="statusbar">
+  <div class="top">
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button id="check-now" type="button">Check now</button>
+    <form class="right" method="post" action="/logout"><button type="submit">Log out</button></form>
+  </div>
+  <ul id="checks"></ul>
+</div>
+<script src="/static/status.js"></script>"""
 
 
-def page(title: str, body: str) -> HTMLResponse:
+def page(title: str, body: str, with_status: bool = False) -> HTMLResponse:
+    top = STATUS_BAR if with_status else ""
     return HTMLResponse(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{title}</title><style>{STYLE}</style></head>
-<body>{body}</body></html>""")
+<body>{top}{body}</body></html>""")
 
 
 @app.get("/login")
@@ -119,11 +146,22 @@ def logout(request: Request):
 def home(request: Request):
     if not logged_in(request):
         return RedirectResponse("/login", status_code=303)
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    return page("SOC Console", f"""<h1>SOC Console</h1>
-<p>Hello Sabbir - you are logged in.</p>
-<p>Server time: {now}</p>
-<form method="post" action="/logout"><button type="submit">Log out</button></form>""")
+    return page("SOC Console", """<main><h1>SOC Console</h1>
+<p>Overview, Alerts, IP lookup and Hunt will appear here, one step at a time.</p></main>""",
+                with_status=True)
+
+
+@app.get("/api/status")
+def api_status(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return get_status(force=refresh)
+
+
+@app.get("/static/status.js")
+def status_js():
+    # A separate file, not inline: the page's security rule (CSP) blocks inline scripts.
+    return Response((HERE / "status.js").read_text(), media_type="application/javascript")
 
 
 @app.get("/health")

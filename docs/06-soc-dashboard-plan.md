@@ -23,8 +23,8 @@ How it will be built:
   Discord, so the dashboard cannot change anything.
 - The tabs below (Overview, IP lookup, Hunt) stay the same idea, plus an **Alerts** page (AI verdict,
   IRIS case link, isolated or not) and the floating Ask-the-AI bubble on every page.
-- Build order: (1) read-only Splunk account + test a search from ai-mw, (2) empty web app with login,
-  (2b) system status bar (see below), (3) Overview, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
+- Build order: (1) read-only Splunk account + test a search from ai-mw **[DONE]**, (2) web app with login **[DONE]**,
+  (2b) system status bar (see below) **[DONE]**, (3) Overview **[next]**, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
 - The Splunk app skeleton built earlier today (`splunk-app/soc_dashboard`) is no longer the main
   dashboard. Kept for now; decide later whether to keep it (e.g. for saved hunt searches) or remove it.
 
@@ -101,6 +101,11 @@ The dashboard answers "what is happening" (Overview), "is this IP bad" (IP looku
   (text-only) frees RAM; the laptop runs near 98% with all 5 VMs up.
 - win-target's OpenSSH 9.5 raises a post-quantum warning. Update when convenient.
 - Before recording any demo: remove the `badsa` Microsoft account from win-target (real name).
+
+- SOC Console: the 5-wrong-passwords lockout is counted in memory only, so restarting the service
+  resets the counter. Fine for a lab; note it as a known limit.
+- SOC Console: its HTTPS certificate expires **2028-01-09**. Renew (and re-trust it on the laptop)
+  before then, or the browser will refuse the page.
 
 ## After everything else
 A playable, video-game-style animated demo of the whole lab - every workstation and what happens on
@@ -211,3 +216,87 @@ Not part of the dashboard, but it closes an open item: `scripts/Start-SocLab.cmd
 one, starts Caldera, checks every service and says ALL SYSTEMS ONLINE only if everything passed.
 SSH keys were set up for it (laptop key + ssh-agent, all 5 VMs). Full write-up: docs/lab-startup.md.
 Result: ALL SYSTEMS ONLINE (13/13) with the VMs already running; cold start still to test.
+
+## 2026-12-08 (evening): SOC Console Part 2 - app, login, HTTPS, service, status bar (DONE)
+
+### Step 4c - the app itself (`~/soc-console/` on ai-mw)
+- Its own folder and its own virtual environment (`.venv`), separate from `~/triage-app`, so a dashboard
+  bug can never stop alert triage. Versions: fastapi 0.165.2, uvicorn 0.56.0.
+- First version: one "Hello" page plus `/health`, which answers `{"app":"ok"}`. `/health` is the page the
+  startup script asks, instead of guessing from the login page.
+- Trap: the app has to listen on the lab address `192.168.50.20`, not on `127.0.0.1`. With `127.0.0.1` the
+  page works on ai-mw itself but the laptop gets "this site can't be reached".
+
+### Step 5 - login (one password, stored only as a hash)
+- `make_password.py` asks for the password twice without showing it (`getpass`), demands at least 12
+  characters, and hashes it with **scrypt** (n=2^14, r=8, p=1) and a random salt. A hash is a one-way
+  fingerprint: the file can prove a typed password is right but cannot give the password back.
+  Result goes into `.env` as `CONSOLE_PASSWORD_HASH=scrypt:<salt>:<digest>`.
+- The typed password is compared with `hmac.compare_digest`, which always takes the same amount of time,
+  so an attacker cannot guess the password letter by letter by measuring how fast the answer comes back.
+- 5 wrong passwords in a row lock the login for 5 minutes.
+- The "you are logged in" cookie is signed with a 32+ character random key (`CONSOLE_SESSION_SECRET`), so
+  nobody can forge one. It expires after 8 hours, is `same_site=strict` (another website cannot make your
+  browser use it) and `https_only` (never sent over plain http).
+- **Fail closed**: if `.env` has no password hash or no session key, the app refuses to start at all,
+  instead of starting with no protection.
+- Security headers on every page (Content-Security-Policy, no framing, no MIME sniffing), and the automatic
+  API documentation pages are switched off.
+
+### Step 6 - HTTPS (the padlock)
+- Self-signed certificate made on ai-mw, in `~/soc-console/tls/` (folder `700`, private key `600`):
+  `console-key.pem` + `console-cert.pem`. It names the **IP address** (SAN = IP:192.168.50.20) and is
+  marked `CA:FALSE`, so it can protect this one address and cannot be used to vouch for other sites.
+- Valid until **2028-01-09**.
+- Trusted once on the laptop by importing the certificate into the Windows store
+  `CurrentUser\Root`, so Chrome shows a normal padlock instead of a warning.
+- Plain http on port 8080 no longer answers; only https. Checked from the laptop.
+
+### The service (starts by itself, with low privileges)
+- `/etc/systemd/system/soc-console.service`, enabled, so the console comes back on its own after a reboot.
+- Runs as `sabbir`, never as root, with `NoNewPrivileges=yes` (it can never gain more rights than it
+  starts with), `ProtectSystem=strict` (the whole system is read-only to it) and
+  `ProtectHome=read-only`. So even a broken console cannot change files on ai-mw.
+- Firewall: a `ufw` rule allows port 8080 **only from the laptop**. Everything else is refused.
+- `.env` is `600` (only sabbir can read it) and holds four names: SPLUNK_USER, SPLUNK_PASSWORD,
+  CONSOLE_PASSWORD_HASH, CONSOLE_SESSION_SECRET.
+
+### Step 2b - the system status bar ("online" only when it is true)
+`status.py` runs one honest check per system; `status.js` draws the bar; `/api/status` serves the answer.
+- Checks: Splunk API, win-target logs still arriving, triage app, Ollama (the local AI), DFIR-IRIS,
+  Discord bot. Each returns **ok / fail / unknown**, and the badge says ALL SYSTEMS ONLINE only when every
+  single one is ok. **Unknown is not online** - that was the whole point of the bar.
+- The checks run at the same time (not one after the other), the answer is cached for 20 seconds, the page
+  refreshes itself every 30 seconds, and the "Check now" button forces a fresh run (at most once every
+  5 seconds, so the button cannot be used to hammer the other systems).
+- `/api/status` requires the login. Not logged in -> 401, and the page sends you back to the login screen.
+- If the console itself is down, the bar turns grey and says "console not answering" rather than
+  pretending everything is fine.
+- No shortcuts on certificates: the Splunk check **checks the fingerprint first and only then sends the
+  password**; the IRIS check verifies against IRIS's saved certificate (`tls/iris-cert.pem`). No blind
+  `--insecure` anywhere.
+- `status.js` puts text on the page with `textContent` only, never `innerHTML`, so text coming back from
+  another system can never turn into code inside the dashboard.
+
+### Step 2b-3 - checking the Discord bot safely (restricted SSH key)
+The bot runs on case-bot and has no "I am alive" page, so the console has to ask case-bot over SSH. Doing
+that with a normal key would give the console a full shell on case-bot - far too much for one question.
+- New key just for this, `~/soc-console/tls/bot-check-key` (`600`), no passphrase (nobody is there to type
+  one); its protection is the restriction on the other side.
+- case-bot's `~/.ssh/authorized_keys` accepts it as:
+  `restrict,from="192.168.50.20",command="systemctl is-active soc-bot" ssh-ed25519 ...`
+  - `restrict` switches everything off (no shell, no forwarding, no port tunnels)
+  - `from="192.168.50.20"` - only accepted when it comes from ai-mw
+  - `command="..."` - whatever the visitor asks for, **only this one command runs**
+  So a stolen key can only ever ask "is the bot running?".
+- case-bot's host key was pinned into `tls/known_hosts` (`ssh-keyscan`, fingerprint compared against
+  case-bot's own `ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub`), and the check runs with
+  `-o StrictHostKeyChecking=yes` and `-o BatchMode=yes`, so it refuses an unknown machine and never waits
+  for a password.
+- `check_bot()` runs that command with a 15 second limit: `active` -> ok, any other answer -> fail,
+  ssh error or timeout -> unknown.
+- Verified from ai-mw: the restricted command printed `active` (and "PTY allocation request failed", which
+  is correct - the key is not allowed to open a terminal).
+
+### Next session
+Step 3: the Overview page, starting with the live logs panel (recent Sysmon events, auto-refreshing).
