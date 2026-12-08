@@ -1,0 +1,29 @@
+# Agentic Home SOC Lab - SOC Console as a service on ai-mw
+# Install: sudo cp soc-console.service /etc/systemd/system/
+#          sudo systemctl daemon-reload
+#          sudo systemctl enable --now soc-console
+# Logs:    journalctl --unit soc-console --follow
+
+[Unit]
+Description=Agentic Home SOC Lab - SOC Console (FastAPI)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=sabbir
+Group=sabbir
+WorkingDirectory=/home/sabbir/soc-console
+# Secrets are read by the app itself from .env (chmod 600); never written in this file
+ExecStart=/home/sabbir/soc-console/.venv/bin/uvicorn main:app --host 192.168.50.20 --port 8080 --ssl-keyfile /home/sabbir/soc-console/tls/console-key.pem --ssl-certfile /home/sabbir/soc-console/tls/console-cert.pem
+# If it crashes (or the lab network card is not ready yet at boot), try again after 5 seconds
+Restart=on-failure
+RestartSec=5
+
+# Safety: the console only READS; it cannot write anywhere on the system
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
