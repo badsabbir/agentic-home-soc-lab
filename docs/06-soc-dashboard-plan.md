@@ -24,7 +24,7 @@ How it will be built:
 - The tabs below (Overview, IP lookup, Hunt) stay the same idea, plus an **Alerts** page (AI verdict,
   IRIS case link, isolated or not) and the floating Ask-the-AI bubble on every page.
 - Build order: (1) read-only Splunk account + test a search from ai-mw, (2) empty web app with login,
-  (3) Overview, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
+  (2b) system status bar (see below), (3) Overview, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
 - The Splunk app skeleton built earlier today (`splunk-app/soc_dashboard`) is no longer the main
   dashboard. Kept for now; decide later whether to keep it (e.g. for saved hunt searches) or remove it.
 
@@ -68,6 +68,23 @@ attack that no detection was written for yet.
   and the AI never takes actions (isolating a host stays a human button press).
 - Needs a new endpoint in the triage app (e.g. `POST /ask`) with its own secret, like LOOKUP_TOKEN.
 - In the separate dashboard this is a normal floating chat bubble (bottom-right), on every page.
+
+## System status bar (added 2026-12-08, Sabbir's request)
+A status display at the top of EVERY page that says "All systems online" ONLY when everything really
+works. If anything is broken, it does NOT say online: it names what is wrong.
+- One light per part of the lab, checked automatically (about every 30-60 seconds), plus a
+  "Check now" button:
+  - Splunk (API answers through the read-only account)
+  - win-target logs (sysmon / wineventlog data arrived in the last ~5 minutes; `_internal` shows
+    whether the forwarder itself is alive) - catches the recurring splunk-winevtlog stop
+  - triage app (`/health`) and the local AI (Ollama, also reported by `/health`)
+  - DFIR-IRIS (API answers)
+  - Discord bot (method to decide when building, e.g. a small "I'm alive" signal from the bot)
+- Green = checked and working. Red = checked and broken, with the reason and the time of the last
+  good check (e.g. "win-target logs stopped - last data 12 min ago").
+- **Unknown is not online.** If a check cannot run (timeout, error), that part shows grey "unknown"
+  and the overall badge does NOT turn green. Same rule as the IP lookup: no answer is not a good answer.
+- Built early (step 2b), because it tests every connection the other pages will need.
 
 ## Principle
 The dashboard answers "what is happening" (Overview), "is this IP bad" (IP lookup) and
