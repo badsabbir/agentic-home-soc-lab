@@ -495,3 +495,20 @@ with `textContent`, never `innerHTML`, so a command line or a case title can nev
 - a **Hosts** page (the last dimmed icon in the rail)
 - the Overview's lab map does not yet show isolation state
 - the assistant has no memory between questions (each one stands alone)
+
+### 2026-12-09 - deployed steps 1-8 and checked live
+- Deployed from the laptop: `scp *.py *.js console.css ai:~/soc-console/`, then `sudo systemctl restart soc-console`.
+- Status bar, Overview, Alerts, IP lookup, Hunt and the Ask-the-AI bubble: all working live.
+- Cases page first showed "IRIS refused the console's API key". Cause: the console's `.env` held the
+  **triage** account's IRIS key. That key is valid (`/api/ping` -> pong) but only made for creating alerts,
+  so `/manage/cases/list` answered **HTTP 403** (known, but not allowed).
+- Fix (least privilege, same idea as Splunk's svc_console): the console got its **own IRIS account**.
+  - Group `Console readers`: permission `standard_user` only; Cases access `read_only`, with
+    "Apply to current and future cases" ticked, so new cases from the bot appear without extra work.
+  - User `svc_console`: only in `Console readers`, **no customers** (customer membership would give
+    full access to that customer's cases).
+  - Its API key replaced IRIS_API_KEY in `~/soc-console/.env` (edited with nano). The triage app keeps its
+    own key in `~/triage-app/.env`, unchanged.
+- Test: `/api/ping` -> pong, `/manage/cases/list` -> HTTP 200; the Cases page lists the cases.
+- Lesson: pasting `read -s ...` together with the next lines lets `read` swallow a command line instead
+  of the key (gave a false HTTP 401). Put secrets in the file with nano and test by reading the file.
