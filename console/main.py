@@ -15,6 +15,12 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 
+from alerts import get_alerts, report_for
+from ask import ask as ask_ai
+from cases import get_cases
+from isolation import get_decisions
+from hunt import run as run_hunt
+from iplookup import lookup, recent_lookups
 from overview import get_overview
 from status import get_status
 
@@ -88,15 +94,17 @@ def page(title: str, body: str, with_status: bool = False) -> HTMLResponse:
 <body>{top}{body}</body></html>""")
 
 
+ICONS_AND_NAV = None   # the rail, top bar and both boards are built below
+
 OVERVIEW_PAGE = """<div class="shell">
 <nav class="rail">
   <div class="logo">S</div>
   <a class="on" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
-  <a class="soon" href="#" title="Alerts - step 4"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
-  <a class="soon" href="#" title="Cases - step 4"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
-  <a class="soon" href="#" title="IP lookup - step 5"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
-  <a class="soon" href="#" title="Hunt - step 6"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
   <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
@@ -157,6 +165,11 @@ OVERVIEW_PAGE = """<div class="shell">
         <h2>Busiest hosts <span class="note">24 h</span></h2>
         <ul class="bars" id="ov-hosts"></ul>
       </div>
+      <div class="card">
+        <h2>Alert triage <span class="note">from the triage app</span></h2>
+        <div class="mix" id="ov-triage"></div>
+        <a class="iris-link" href="/alerts">Open the Alerts page</a>
+      </div>
     </aside>
 
     <section class="tiles" id="ov-tiles"></section>
@@ -174,12 +187,453 @@ OVERVIEW_PAGE = """<div class="shell">
       <thead><tr><th>Time</th><th>Host</th><th>Event</th><th>Program</th></tr></thead>
       <tbody id="ov-recent-body"></tbody>
     </table>
-    <p class="later">Alerts, AI verdicts and IRIS cases fill the empty slots at step 4.
-      Until then this page shows only what Splunk can prove.</p>
+    <p class="later">Numbers on this page come from Splunk and from the triage app's own database,
+      read-only. Nothing here is estimated.</p>
   </section>
+
 </div>
 </div>
-<script src="/static/overview.js"></script>"""
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/overview.js"></script>
+<script src="/static/bubble.js"></script>"""
+
+IP_CHIPS = """    <span class="chip">Asks: <b>AbuseIPDB + VirusTotal</b></span>
+    <span class="chip">Through: <b>the triage app</b></span>
+    <span class="chip">Answers kept: <b>24 hours</b></span>"""
+
+IP_BOARD = """  <div class="alertwrap">
+    <section class="card">
+      <h2>Look up a public IP address</h2>
+      <form id="ip-form" class="ipform">
+        <input type="text" id="ip-input" placeholder="e.g. 45.83.66.12" autocomplete="off" required>
+        <button type="submit" id="ip-go">Check</button>
+        <span class="muted" id="ip-state"></span>
+      </form>
+      <p class="later">Lab and private addresses (192.168.x, 10.x, 127.x) are refused on purpose:
+        they are never sent to an outside service, and no outside service knows anything about them.</p>
+    </section>
+
+    <section class="card" id="ip-result" style="display:none"></section>
+
+    <section class="card">
+      <h2>Already checked <span class="note" id="ip-recent-note"></span></h2>
+      <table class="events">
+        <thead><tr><th>Address</th><th>Verdict</th><th>Checked</th></tr></thead>
+        <tbody id="ip-recent-body"></tbody>
+      </table>
+      <p class="later">Straight from the triage app's own 24-hour cache - looking at this list asks
+        nobody anything.</p>
+    </section>
+  </div>
+"""
+
+ALERTS_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="on" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Source: <b>triage app (read-only)</b></span>
+    <span class="chip">Showing: <b>the 60 newest alerts</b></span>
+    <span class="chip">AI: <b>local Ollama</b></span>
+    <span class="grow"></span>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
+    </div>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
+    <div class="avatar">S</div>
+  </div>
+  <ul id="checks"></ul>
+  <div id="al-problem" class="problems" style="display:none"></div>
+
+  <div class="alertwrap">
+    <section class="tiles alert-tiles" id="al-tiles"></section>
+
+    <section class="card">
+      <h2>Alerts <span class="note" id="al-generated">loading...</span></h2>
+      <table class="events alerts-table">
+        <thead><tr><th>When</th><th>Alert</th><th>Host</th><th>AI severity</th>
+          <th>AI decision</th><th>State</th><th>Bot decision</th><th>IRIS</th></tr></thead>
+        <tbody id="al-body"></tbody>
+      </table>
+      <p class="later">Click a row to read the AI's full report. Isolation state still lives with the
+        Discord bot on case-bot; it arrives here in step 4b.</p>
+    </section>
+  </div>
+
+  <aside class="drawer" id="al-drawer">
+    <div class="drawer-head">
+      <h2 id="al-drawer-title">Report</h2>
+      <button class="iconbtn" id="al-close" type="button">Close</button>
+    </div>
+    <div id="al-drawer-body"></div>
+  </aside>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/alerts.js"></script>
+<script src="/static/bubble.js"></script>"""
+
+IP_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="on" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Asks: <b>AbuseIPDB + VirusTotal</b></span>
+    <span class="chip">Through: <b>the triage app</b></span>
+    <span class="chip">Answers kept: <b>24 hours</b></span>
+    <span class="grow"></span>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
+    </div>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
+    <div class="avatar">S</div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <section class="card">
+      <h2>Look up a public IP address</h2>
+      <form id="ip-form" class="ipform">
+        <input type="text" id="ip-input" placeholder="e.g. 45.83.66.12" autocomplete="off" required>
+        <button type="submit" id="ip-go">Check</button>
+        <span class="muted" id="ip-state"></span>
+      </form>
+      <p class="later">Lab and private addresses (192.168.x, 10.x, 127.x) are refused on purpose:
+        they are never sent to an outside service, and no outside service knows anything about them.</p>
+    </section>
+
+    <section class="card" id="ip-result" style="display:none"></section>
+
+    <section class="card">
+      <h2>Already checked <span class="note" id="ip-recent-note"></span></h2>
+      <table class="events">
+        <thead><tr><th>Address</th><th>Verdict</th><th>Checked</th></tr></thead>
+        <tbody id="ip-recent-body"></tbody>
+      </table>
+      <p class="later">Straight from the triage app's own 24-hour cache - looking at this list asks
+        nobody anything.</p>
+    </section>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/iplookup.js"></script>
+<script src="/static/bubble.js"></script>"""
+
+HUNT_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Account: <b>svc_console (read-only)</b></span>
+    <span class="chip">Can read: <b>sysmon, wineventlog, _internal</b></span>
+    <span class="chip">Can change: <b>nothing</b></span>
+    <span class="grow"></span>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
+    </div>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
+    <div class="avatar">S</div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <section class="card">
+      <h2>Build a search</h2>
+      <form id="h-form" class="huntform">
+        <label>Index
+          <select id="h-index">
+            <option value="both">sysmon + wineventlog</option>
+            <option value="sysmon">sysmon</option>
+            <option value="wineventlog">wineventlog</option>
+            <option value="_internal">_internal (forwarder health)</option>
+          </select></label>
+        <label>Time
+          <select id="h-range">
+            <option value="15m">last 15 minutes</option>
+            <option value="1h">last hour</option>
+            <option value="4h">last 4 hours</option>
+            <option value="24h" selected>last 24 hours</option>
+            <option value="7d">last 7 days</option>
+          </select></label>
+        <label>Host <input type="text" id="h-host" placeholder="win-target" autocomplete="off"></label>
+        <label>Event code <input type="text" id="h-code" placeholder="1" autocomplete="off"></label>
+        <label>Keyword <input type="text" id="h-keyword" placeholder="powershell" autocomplete="off"></label>
+        <label>Rows
+          <select id="h-limit">
+            <option value="50">50</option>
+            <option value="100" selected>100</option>
+            <option value="200">200</option>
+          </select></label>
+        <button type="submit" id="h-go">Run</button>
+        <span class="muted" id="h-state"></span>
+      </form>
+      <div class="spl"><span class="k">The search that was sent to Splunk</span>
+        <code id="h-spl">press Run and the exact search appears here</code></div>
+      <p class="later">Nothing you type is sent to Splunk as it is. The console builds the search from
+        checked pieces, and the account behind it can only read sysmon, wineventlog and _internal.</p>
+    </section>
+
+    <section class="card">
+      <h2>Results <span class="note" id="h-note"></span></h2>
+      <div class="scroll">
+        <table class="events hunt-table">
+          <thead id="h-head"></thead>
+          <tbody id="h-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/hunt.js"></script>
+<script src="/static/bubble.js"></script>"""
+
+CASES_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="on" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Source: <b>DFIR-IRIS</b></span>
+    <span class="chip">Certificate: <b>verified, not skipped</b></span>
+    <span class="chip">This page: <b>read-only</b></span>
+    <span class="grow"></span>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
+    </div>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
+    <div class="avatar">S</div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <div id="c-problem" class="problems" style="display:none"></div>
+    <section class="tiles alert-tiles" id="c-tiles"></section>
+
+    <section class="card">
+      <h2>Cases in DFIR-IRIS <span class="note" id="c-note"></span></h2>
+      <div class="scroll">
+        <table class="events hunt-table">
+          <thead id="c-head"></thead>
+          <tbody id="c-body"></tbody>
+        </table>
+      </div>
+      <p class="later">Cases are opened from Discord: pressing Isolate escalates the IRIS alert into a
+        case. This page only reads them - deciding and writing stay in IRIS and in Discord.</p>
+    </section>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/cases.js"></script>
+<script src="/static/bubble.js"></script>"""
 
 
 @app.get("/login")
@@ -231,6 +685,100 @@ def home(request: Request):
     return page("SOC Console - Overview", OVERVIEW_PAGE, with_status=True)
 
 
+@app.get("/alerts")
+def alerts_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Alerts", ALERTS_PAGE, with_status=True)
+
+
+@app.post("/api/ask")
+def api_ask(request: Request, question: str = Form(...)):
+    """The floating assistant. It can only read and explain - it changes nothing."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return ask_ai(question)
+
+
+@app.get("/cases")
+def cases_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Cases", CASES_PAGE, with_status=True)
+
+
+@app.get("/api/cases")
+def api_cases(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return get_cases(force=refresh)
+
+
+@app.get("/hunt")
+def hunt_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Hunt", HUNT_PAGE, with_status=True)
+
+
+@app.post("/api/hunt")
+def api_hunt(request: Request, index: str = Form("both"), range: str = Form("24h"),
+             host: str = Form(""), code: str = Form(""), keyword: str = Form(""),
+             limit: str = Form("100")):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return run_hunt({"index": index, "range": range, "host": host,
+                     "code": code, "keyword": keyword, "limit": limit})
+
+
+@app.get("/ip-lookup")
+def ip_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - IP lookup", IP_PAGE, with_status=True)
+
+
+@app.post("/api/ip")
+def api_ip(request: Request, address: str = Form(...)):
+    """POST, not GET: the address stays out of the browser's history and out of link previews."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return lookup(address)
+
+
+@app.get("/api/ip/recent")
+def api_ip_recent(request: Request):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return recent_lookups()
+
+
+@app.get("/api/isolation")
+def api_isolation(request: Request, refresh: bool = False):
+    """What the analyst decided in Discord. Kept apart from /api/alerts on purpose: if case-bot is
+    asleep this is the only slow call, and the alert list still loads straight away."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return get_decisions(force=refresh)
+
+
+@app.get("/api/alerts")
+def api_alerts(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return get_alerts(force=refresh)
+
+
+@app.get("/api/alerts/{stamp}")
+def api_alert(request: Request, stamp: str):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    detail = report_for(stamp)
+    if detail is None:
+        return JSONResponse({"error": "no such alert"}, status_code=404)
+    return detail
+
+
 @app.get("/api/overview")
 def api_overview(request: Request, refresh: bool = False):
     if not logged_in(request):
@@ -247,6 +795,11 @@ def api_status(request: Request, refresh: bool = False):
 
 STATIC_FILES = {"status.js": "application/javascript",
                 "overview.js": "application/javascript",
+                "alerts.js": "application/javascript",
+                "iplookup.js": "application/javascript",
+                "hunt.js": "application/javascript",
+                "bubble.js": "application/javascript",
+                "cases.js": "application/javascript",
                 "console.css": "text/css"}
 
 

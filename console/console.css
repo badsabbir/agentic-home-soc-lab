@@ -150,3 +150,144 @@ table.events td.code{color:var(--accent);white-space:nowrap}
 .board{grid-template-columns:265px 1fr 320px}
 .tile .v{font-size:22px;word-break:break-word}
 @media (max-width:1250px){#map{inset:66px 8px 92px 8px}.floatcard{position:static;width:auto;margin-top:12px}}
+
+/* ---------- Alerts page (step 4) ---------- */
+.alertwrap{padding:14px 18px 18px;display:flex;flex-direction:column;gap:14px}
+#al-problem{margin:12px 18px 0}
+.alert-tiles{grid-area:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}
+.alerts-table td{padding:9px 10px 9px 0}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:#132422}
+.muted{color:var(--muted)}
+.warn{color:#ff7b72}
+.tile .v.red{color:var(--bad)}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;
+  border:1px solid transparent}
+.pill-none{color:var(--muted);border-color:var(--line)}
+.sev-high{color:#ffb4ae;background:rgba(218,54,51,.16);border-color:#5c2321}
+.sev-medium{color:#ffd9a6;background:rgba(219,142,48,.14);border-color:#5c4220}
+.sev-low{color:#a9e6c4;background:rgba(46,160,67,.13);border-color:#1f4b2e}
+.dec-escalate{color:#ffb4ae;background:rgba(218,54,51,.16);border-color:#5c2321}
+.dec-more{color:#ffd9a6;background:rgba(219,142,48,.14);border-color:#5c4220}
+.dec-close{color:#a9e6c4;background:rgba(46,160,67,.13);border-color:#1f4b2e}
+.pill-mitre{color:var(--accent);border-color:var(--accent2);background:rgba(46,230,197,.08)}
+a.iris-link{color:var(--accent);text-decoration:none;font-size:12px;border-bottom:1px dotted var(--accent2)}
+a.iris-link:hover{border-bottom-style:solid}
+
+.drawer{position:fixed;top:0;right:0;width:min(470px,94vw);height:100vh;background:var(--card);
+  border-left:1px solid var(--line);padding:18px 20px;overflow-y:auto;z-index:40;
+  transform:translateX(102%);transition:transform .22s ease;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+.drawer.open{transform:translateX(0)}
+.drawer-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.drawer-head h2{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;
+  margin:0;flex:1}
+.drawer h3{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+  margin:18px 0 6px}
+.drawer p{margin:0;font-size:14px;line-height:1.5}
+.drawer-badges{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+ul.drawer-list{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55}
+ul.drawer-list li{margin-bottom:4px}
+
+/* ---------- IP lookup (step 5) ---------- */
+.ipform{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ipform input{background:#071211;border:1px solid var(--line);border-radius:9px;color:var(--text);
+  padding:9px 12px;font-size:14px;min-width:230px;outline:none}
+.ipform input:focus{border-color:var(--accent2)}
+.ipform button{background:var(--accent);color:#052220;border:none;border-radius:9px;padding:9px 18px;
+  font-weight:700;font-size:14px;cursor:pointer}
+.ipform button:disabled{opacity:.5;cursor:wait}
+#ip-result h2{font-size:17px;color:var(--text);text-transform:none;letter-spacing:0;
+  display:flex;align-items:center;gap:10px}
+.services{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+@media (max-width:900px){.services{grid-template-columns:1fr}}
+.service{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+.service h3{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:0 0 10px}
+.service .mix{grid-template-columns:1fr 1fr}
+.service .mix .v{font-size:15px}
+
+/* ---------- Hunt page (step 6) ---------- */
+.huntform{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.huntform label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.7px}
+.huntform input,.huntform select{background:#071211;border:1px solid var(--line);border-radius:9px;
+  color:var(--text);padding:8px 11px;font-size:14px;outline:none;text-transform:none;letter-spacing:0}
+.huntform input{min-width:150px}
+.huntform input:focus,.huntform select:focus{border-color:var(--accent2)}
+.huntform button{background:var(--accent);color:#052220;border:none;border-radius:9px;padding:9px 20px;
+  font-weight:700;font-size:14px;cursor:pointer}
+.huntform button:disabled{opacity:.5;cursor:wait}
+.spl{margin-top:14px;background:#071211;border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+.spl .k{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+  margin-bottom:6px}
+.spl code{color:var(--accent);font-size:12.5px;word-break:break-word;font-family:Consolas,monospace}
+.scroll{overflow-x:auto;max-height:62vh;overflow-y:auto}
+.hunt-table td{white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+.hunt-table td.path{white-space:normal;word-break:break-all;max-width:460px}
+.hunt-table thead th{position:sticky;top:0;background:var(--card)}
+
+/* ---------- the floating assistant (step 7) ---------- */
+.bot{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;
+  align-items:flex-end;gap:12px}
+.bot-button{background:none;border:none;padding:0;width:84px;height:84px;cursor:pointer;
+  filter:drop-shadow(0 10px 24px rgba(46,230,197,.32))}
+.bot-button svg{width:100%;height:100%;overflow:visible}
+.bot-button .m-body{animation:bob 3.2s ease-in-out infinite;transform-origin:60px 60px}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.m-shell{fill:#f1f6f5}
+.m-arm{fill:#dfe9e8}
+.m-visor{fill:#091a2a}
+.m-eye{fill:none;stroke:#49d8ff;stroke-width:4.5;stroke-linecap:round;transition:stroke .3s}
+.m-fin,.m-chin{fill:var(--accent)}
+.m-ring{fill:none;stroke:var(--accent);stroke-width:3;transform-origin:60px 103px;
+  animation:ringpulse 3.2s ease-in-out infinite}
+@keyframes ringpulse{0%,100%{opacity:.22;transform:scale(.86)}50%{opacity:.6;transform:scale(1.06)}}
+.bot.thinking .m-ring{animation-duration:.8s}
+.bot.thinking .m-body{animation-duration:1.4s}
+.bot.worried .m-eye{stroke:#ff7b72}
+
+.bot-panel{width:min(400px,92vw);height:min(470px,72vh);background:var(--card);
+  border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 22px 55px rgba(0,0,0,.55)}
+.bot-panel[hidden]{display:none}
+.bot-head{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--line)}
+.bot-head strong{font-size:13px}
+.bot-head .muted{font-size:11px;flex:1}
+.bot-log{flex:1;overflow-y:auto;padding:12px 13px;display:flex;flex-direction:column;gap:10px}
+.bubble{max-width:88%;padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.5;
+  white-space:pre-wrap;word-break:break-word}
+.bubble.me{align-self:flex-end;background:var(--accent2);color:#eafffb}
+.bubble.ai{align-self:flex-start;background:var(--card2);border:1px solid var(--line)}
+.bubble.bad{align-self:flex-start;background:#2a1012;border:1px solid var(--bad);color:#ffb4ae}
+.bot-form{display:flex;gap:8px;padding:11px;border-top:1px solid var(--line)}
+.bot-form input{flex:1;background:#071211;border:1px solid var(--line);border-radius:9px;
+  color:var(--text);padding:9px 11px;font-size:13.5px;outline:none}
+.bot-form input:focus{border-color:var(--accent2)}
+.bot-form button{background:var(--accent);color:#052220;border:none;border-radius:9px;padding:9px 16px;
+  font-weight:700;cursor:pointer}
+.bot-form button:disabled,.bot-form input:disabled{opacity:.55}
+@media (max-width:700px){.bot{right:12px;bottom:12px}.bot-button{width:66px;height:66px}}
+
+/* the mascot can be dragged anywhere; the panel hangs off whichever side has room */
+.bot{display:block;width:84px;height:84px;gap:0;touch-action:none;user-select:none}
+.bot-button{width:100%;height:100%;touch-action:none}
+.bot.dragging .bot-button{cursor:grabbing}
+.bot-button{cursor:grab}
+.bot-panel{position:absolute;right:0;bottom:98px}
+.bot.at-top .bot-panel{bottom:auto;top:98px}
+.bot.at-left .bot-panel{right:auto;left:0}
+.bot.dragging .m-body,.bot.dragging .m-ring{animation-play-state:paused}
+@media (max-width:700px){.bot{width:66px;height:66px}.bot-panel{bottom:78px}
+  .bot.at-top .bot-panel{top:78px}}
+
+/* a bigger mascot (the drag code reads his real size, so clamping follows automatically) */
+.bot{width:112px;height:112px}
+.bot-button{filter:drop-shadow(0 12px 28px rgba(46,230,197,.38))}
+.bot-panel{bottom:126px}
+.bot.at-top .bot-panel{bottom:auto;top:126px}
+@media (max-width:700px){
+  .bot{width:84px;height:84px}
+  .bot-panel{bottom:98px}
+  .bot.at-top .bot-panel{bottom:auto;top:98px}}
+
+/* the Discord bot's decision */
+.pill-isolated{color:#ffd9a6;background:rgba(219,142,48,.16);border-color:#5c4220}

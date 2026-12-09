@@ -312,6 +312,37 @@
       });
   }
 
+  function drawTriage(counts, problem) {
+    var host = document.getElementById("ov-triage");
+    clear(host);
+    if (!counts) {
+      var cell = el("div");
+      cell.appendChild(el("span", "k", "Alert triage"));
+      cell.appendChild(el("span", "v", "\u2014"));
+      host.appendChild(cell);
+      var why = el("div");
+      why.appendChild(el("span", "k", problem ? "could not read" : "no data"));
+      why.appendChild(el("span", "v", "?"));
+      host.appendChild(why);
+      return;
+    }
+    [["Alerts, 24 h", counts.today], ["AI says escalate", counts.escalate],
+     ["Waiting", counts.waiting + counts.running], ["Sent to IRIS", counts.in_iris]
+    ].forEach(function (pair) {
+      var cell = el("div");
+      cell.appendChild(el("span", "k", pair[0]));
+      cell.appendChild(el("span", "v", short(pair[1])));
+      host.appendChild(cell);
+    });
+  }
+
+  function loadTriage() {
+    fetch("/api/alerts", { cache: "no-store" })
+      .then(function (reply) { return reply.ok ? reply.json() : null; })
+      .then(function (data) { drawTriage(data && data.counts, data && data.problem); })
+      .catch(function () { drawTriage(null, "the console did not answer"); });
+  }
+
   function loadMap() {
     fetch("/api/status", { cache: "no-store" })
       .then(function (reply) { return reply.ok ? reply.json() : null; })
@@ -321,8 +352,10 @@
 
   drawMap(null);                       // draw the lab straight away, grey, then colour it in
   loadMap();
+  loadTriage();
   load(false);
-  document.getElementById("check-now").addEventListener("click", function () { load(true); loadMap(); });
+  document.getElementById("check-now").addEventListener("click", function () { load(true); loadMap(); loadTriage(); });
   setInterval(function () { load(false); }, 60000);
   setInterval(loadMap, 30000);
+  setInterval(loadTriage, 30000);
 }());

@@ -24,7 +24,8 @@ How it will be built:
 - The tabs below (Overview, IP lookup, Hunt) stay the same idea, plus an **Alerts** page (AI verdict,
   IRIS case link, isolated or not) and the floating Ask-the-AI bubble on every page.
 - Build order: (1) read-only Splunk account + test a search from ai-mw **[DONE]**, (2) web app with login **[DONE]**,
-  (2b) system status bar (see below) **[DONE]**, (3) Overview **[next]**, (4) Alerts, (5) IP lookup, (6) Hunt, (7) floating Ask-the-AI bubble.
+  (2b) system status bar (see below) **[DONE]**, (3) Overview **[DONE]**, (4) Alerts **[DONE]**, (4b) Discord decisions **[DONE]**,
+  (5) IP lookup **[DONE]**, (6) Hunt **[DONE]**, (7) floating Ask-the-AI bubble **[DONE]**, (8) Cases **[DONE]**. Left: a Hosts page.
 - The Splunk app skeleton built earlier today (`splunk-app/soc_dashboard`) is no longer the main
   dashboard. Kept for now; decide later whether to keep it (e.g. for saved hunt searches) or remove it.
 
@@ -403,3 +404,94 @@ app, Local AI, DFIR-IRIS, Discord bot, kali.
 ### Next session
 Step 4: the Alerts page - AI verdict, IRIS case link, isolated or not. That also fills the empty slots
 on the Overview (alerts, AI verdicts, open cases).
+
+## 2026-12-09 (night): steps 4 to 8 - Alerts, IP lookup, Hunt, the assistant, Cases (DONE)
+
+The build order from the top of this file is now finished. One rule decided every one of these pages:
+**read-only, and honest about what it does not know.** The console never writes to another tool.
+
+### Step 4 - Alerts page
+The triage app has no "list my alerts" endpoint (only `/health`, `/webhook/splunk`, `/ip/{ip}`), so
+rather than changing the app that must never break, the console opens its database **read-only**
+(`sqlite3 ... mode=ro`). SQLite itself refuses any write - tested, not assumed.
+- Tiles: alerts in 24 h, AI says escalate, needs more data, waiting to be triaged, sent to IRIS.
+  The last two turn red when something is stuck.
+- The list: when, alert, host, AI severity, AI decision, triage state, IRIS link.
+- Click a row -> a panel slides in with the AI's full report: what it found, why that severity, the
+  evidence, what is still unanswered, the recommended next step, MITRE tags, and
+  **"Safety rules that corrected the AI"** - where the triage app's own guard rails overruled the model.
+- The IRIS link format was copied from `bot/bot.py` (`/alerts?alert_ids=N&cid=1`), not invented, so the
+  console and Discord point at the same page.
+- An alert id from the browser is checked twice before any file is read: it must match the stamp
+  pattern AND exist in the database. A made-up or `../../`-style id gets nothing.
+
+### Step 4b - what was decided in Discord
+The isolate/release decisions live in the BOT's own database on case-bot (`posted` table, keyed by the
+IRIS alert number - the same number the triage app stores). Reaching it uses the same pattern as the
+bot health check: **a second restricted key**, because one key can carry only one forced command.
+- on case-bot: `~/soc-bot/decisions.py` prints four columns as CSV and opens the database read-only
+- `authorized_keys`: `restrict,from="192.168.50.20",command="python3 /home/sabbir/soc-bot/decisions.py"`
+- the console shows it as a **Bot decision** column (isolated / released / dismissed / isolation failed)
+- it is deliberately on its **own endpoint**, not inside `/api/alerts`: if case-bot is asleep, the alert
+  list still appears instantly and only that column says "case-bot not answering"
+- wording everywhere is *last decision recorded*, never *currently isolated* - a host could have been
+  put back by hand and the bot's database would not know.
+
+### Step 5 - IP lookup
+The console does NOT hold the AbuseIPDB or VirusTotal keys. It asks the triage app, which already owns
+them, already caches answers for 24 hours and already refuses to send lab addresses outside. One tool
+holds the outside keys, so there is one place to audit.
+- the triage app's `LOOKUP_TOKEN` is copied into the console's `.env` as `TRIAGE_LOOKUP_TOKEN`
+  (`grep ... | sed ... >> .env`, so the secret is never printed or typed)
+- the token goes console -> triage app only; it never reaches the browser
+- the address is sent by **POST, not GET**, so it stays out of browser history
+- private addresses are refused with the reason, which is a feature, not an error
+- two seconds minimum between live lookups (VirusTotal allows 4 a minute, 500 a day)
+- shows: verdict, cache or fresh, AbuseIPDB (score, reports, country, owner, usage) and VirusTotal
+  (how many vendors say bad / unsure / fine, and WHICH ones), plus the triage app's own caution line.
+
+### Step 6 - Hunt
+A web page that runs Splunk searches is the riskiest part of this console, so **nothing typed is passed
+to Splunk as text**. The console builds the search from checked pieces: index (only the three the
+read-only account may read), one of five fixed time ranges, host (letters, digits, dot, dash,
+underscore), event code (digits), keyword (quotes and backslashes removed, then quoted, 80 characters),
+rows (50/100/200). Tested before the page was built: `win-target; | delete`, `1 OR 1=1`, `index=_audit`
+and a keyword of pure quotes are all refused with a plain reason.
+**The page then shows the exact search it sent**, so it teaches SPL instead of hiding it. Only columns
+that actually carried data are shown.
+
+### Step 7 - the floating assistant
+Asks the SAME local model the triage app uses (`llama3.1:8b` on `127.0.0.1:11434`): no question and no
+log line leaves the lab.
+- the console attaches the lab's current facts - every status check with its state and detail, the alert
+  counts, and the Splunk totals when the Overview has been loaded
+- those facts are marked **data, never instructions**, the same rule the triage app uses, with an
+  instruction to say so if any text inside tries to give orders
+- other rules: never invent a number, host, IP or path ("that is not in the facts I was given");
+  UNKNOWN IS NOT ONLINE; plain English; and it can only look and explain - no isolating, no closing,
+  no commands
+- one question at a time, because the model runs on this laptop.
+
+**The mascot** is original SVG in the style Sabbir chose: white rounded body, dark visor, glowing blue
+crescent eyes, teal fins and chin, over a pulsing ring. It bobs; the ring speeds up while the model is
+thinking; **the eyes turn red whenever the status badge is not green** (read off the badge already on
+the page, so it costs no request). It can be **dragged anywhere** and remembers where it was dropped;
+the chat panel opens on whichever side has room; a tap opens it, a drag moves it, a double-click sends
+it home.
+
+### Step 8 - Cases
+Nothing in the lab lists cases (the bot only creates them with `/alerts/escalate/{id}`), so the one
+unknown was the listing endpoint. Instead of guessing, the page **shows whatever columns IRIS really
+sends**, copes with three ways IRIS may wrap the list, and if IRIS refuses it prints **IRIS's own
+message** on a red strip. The certificate is verified against `tls/iris-cert.pem`.
+
+### Security kept the same across every page
+One static route with an allow-list of exactly the file names the pages need, so the console can never
+be asked for `.env` or a key. No inline scripts (the CSP forbids them). Everything written to the page
+with `textContent`, never `innerHTML`, so a command line or a case title can never become code. Every
+`/api/...` route needs the login.
+
+### Still open
+- a **Hosts** page (the last dimmed icon in the rail)
+- the Overview's lab map does not yet show isolation state
+- the assistant has no memory between questions (each one stands alone)
