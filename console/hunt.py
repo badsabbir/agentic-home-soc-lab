@@ -3,30 +3,38 @@
 A web page that can run Splunk searches is the riskiest part of this console, so nothing typed here is
 passed to Splunk as-is. The console BUILDS the search from checked pieces:
 
-  index      must be one of the three the read-only account may read
+  index      must be one of the indexes the read-only account may read
   host       letters, digits, dot, dash, underscore only
+  ip         a real IPv4/IPv6 address (checked by Python), matched as source OR destination
   event code digits only
   keyword    quotes and backslashes removed, then wrapped in quotes
   range      one of a fixed list
   limit      one of a fixed list
 
 The search is then shown to the analyst exactly as it was sent, so the page teaches SPL instead of
-hiding it. The account behind it can only read sysmon, wineventlog and _internal and cannot change
+hiding it. The account behind it can only read sysmon, wineventlog, suricata and _internal and cannot change
 anything in Splunk (proved in Part 1: creating a user came back HTTP 403).
 """
+import ipaddress
 import re
 from datetime import datetime
 
 from status import splunk_search
 
 INDEXES = {"sysmon": "sysmon", "wineventlog": "wineventlog",
-           "both": "(index=sysmon OR index=wineventlog)", "_internal": "_internal"}
+           "both": "(index=sysmon OR index=wineventlog)", "_internal": "_internal",
+           # Phase 8: Suricata, the network camera on ai-mw (alerts, http, tls, ssh, dhcp)
+           "suricata": "suricata", "suricata_alerts": "(index=suricata event_type=alert)",
+           "everything": "(index=sysmon OR index=wineventlog OR index=suricata)"}
 RANGES = {"15m": "-15m", "1h": "-1h", "4h": "-4h", "24h": "-24h", "7d": "-7d"}
 LIMITS = {"50": 50, "100": 100, "200": 200}
 HOST_OK = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 CODE_OK = re.compile(r"^[0-9]{1,5}$")
 COLUMNS = ["_time", "index", "host", "EventCode", "User", "Image", "CommandLine",
-           "DestinationIp", "QueryName", "TargetFilename"]
+           "DestinationIp", "QueryName", "TargetFilename",
+           # Suricata's fields (only columns that hold something are shown)
+           "event_type", "src_ip", "dest_ip", "dest_port", "alert.signature", "alert.severity",
+           "http.hostname", "http.url", "tls.sni"]
 
 
 def build(form):
@@ -48,6 +56,15 @@ def build(form):
         if not HOST_OK.match(host):
             return None, "A host name may only hold letters, digits, dot, dash and underscore."
         parts.append(f"host={host}")
+
+    ip = (form.get("ip") or "").strip()
+    if ip:
+        try:
+            ip = str(ipaddress.ip_address(ip))
+        except ValueError:
+            return None, "That is not an IP address (for example 192.168.50.50)."
+        # Suricata names them src_ip/dest_ip, Sysmon SourceIp/DestinationIp
+        parts.append(f"(src_ip={ip} OR dest_ip={ip} OR SourceIp={ip} OR DestinationIp={ip})")
 
     code = (form.get("code") or "").strip()
     if code:

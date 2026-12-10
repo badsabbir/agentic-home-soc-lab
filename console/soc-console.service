@@ -24,6 +24,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
+# the Admin page keeps the new password hash, the session number and the login history here (only here)
+ReadWritePaths=/home/sabbir/soc-console/data
 
 [Install]
 WantedBy=multi-user.target

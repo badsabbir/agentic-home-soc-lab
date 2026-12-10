@@ -173,6 +173,10 @@
   });
 
   document.getElementById("bot-close").addEventListener("click", close);
+  // the sparkle in the side menu opens the chat too (handy when the robot was dragged far away)
+  Array.prototype.forEach.call(document.querySelectorAll("[data-open-chat]"), function (link) {
+    link.addEventListener("click", function (event) { event.preventDefault(); open(); });
+  });
   if (newChat) {
     newChat.addEventListener("click", function () {
       fetch("/api/ask/new", { method: "POST", cache: "no-store" })

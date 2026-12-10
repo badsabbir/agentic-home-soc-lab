@@ -61,7 +61,7 @@
     state.textContent = "asking Splunk...";
     button.disabled = true;
     var body = new FormData();
-    [["index", "h-index"], ["range", "h-range"], ["host", "h-host"],
+    [["index", "h-index"], ["range", "h-range"], ["host", "h-host"], ["ip", "h-ip"],
      ["code", "h-code"], ["keyword", "h-keyword"], ["limit", "h-limit"]
     ].forEach(function (pair) { body.append(pair[0], value(pair[1])); });
 
@@ -87,4 +87,13 @@
     event.preventDefault();
     search();
   });
+
+  // Came from the search box at the top of any page (/hunt?keyword=...): fill it in and search.
+  // Then tidy the address bar, so the word does not stay in the link.
+  var asked = new URLSearchParams(window.location.search).get("keyword");
+  if (asked) {
+    document.getElementById("h-keyword").value = asked.slice(0, 80);
+    window.history.replaceState(null, "", "/hunt");
+    search();
+  }
 }());

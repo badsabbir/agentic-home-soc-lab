@@ -57,9 +57,9 @@ h1,h2,h3{margin:0}
 /* ---- board ---- */
 .board{display:grid;gap:14px;padding:14px 18px 18px;
   grid-template-columns:230px 1fr 320px;
-  grid-template-areas:"hero hero side" "tiles load side"}
+  grid-template-areas:"hero hero side" "tiles load side" "spark load side"}
 @media (max-width:1250px){
-  .board{grid-template-columns:1fr;grid-template-areas:"hero" "side" "tiles" "load"}}
+  .board{grid-template-columns:1fr;grid-template-areas:"hero" "side" "tiles" "spark" "load"}}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px}
 .card h2{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;
@@ -70,27 +70,17 @@ h1,h2,h3{margin:0}
 .hero{grid-area:hero;position:relative;background:
   radial-gradient(800px 420px at 55% 45%,rgba(46,230,197,.10),transparent 70%),var(--card2);
   border:1px solid var(--line);border-radius:13px;padding:22px 24px;overflow:hidden;min-height:430px}
-.hero h1{font-size:30px;letter-spacing:.3px}
-.hero p.sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+.hero h1{font-size:30px;letter-spacing:.3px;text-align:center}
+.hero p.sub{margin:6px 0 0;color:var(--muted);font-size:14px;text-align:center}
 #map{position:absolute;inset:56px 0 92px 0}
 #map svg{width:100%;height:100%;display:block}
 .node-label{font-size:11px;fill:var(--text)}
 .node-sub{font-size:9px;fill:#7e9a96}
 
-.askbar{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:min(620px,86%);
-  background:#0a1a19;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
-  display:flex;align-items:center;gap:10px}
-.askbar .q{flex:1;color:var(--muted);font-size:13px}
-.askbar .send{background:var(--accent);color:#052220;border:none;border-radius:8px;
-  padding:7px 12px;font-weight:700;font-size:13px;cursor:not-allowed;opacity:.85}
-.askbar .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:7px;
-  padding:4px 8px}
-
-.floatcard{position:absolute;left:24px;bottom:84px;width:250px;background:rgba(10,24,23,.92);
-  border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(3px)}
-.floatcard h3{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
-.floatcard svg{width:100%;height:58px;display:block;margin-top:10px}
-.floatcard .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+/* "Event activity, 24 h": its own card under the small tiles (moved out of the map, 2026-12-10) */
+.sparkcard{grid-area:spark;align-self:start}
+.sparkcard svg{width:100%;height:70px;display:block}
+.sparkcard .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
 
 /* ---- right column ---- */
 .side{grid-area:side;display:flex;flex-direction:column;gap:14px}
@@ -144,12 +134,10 @@ table.events td.code{color:var(--accent);white-space:nowrap}
 .rail .soon{opacity:.42;cursor:not-allowed}
 .bottom{margin:0 18px 18px}
 
-/* layout tuning: keep the map clear of the floating card, give the tiles room */
-#map{inset:66px 8px 92px 300px}
-.floatcard{left:24px;bottom:84px;width:258px}
+/* layout tuning: the title sits centred on top, the map uses the whole width under it */
+#map{inset:92px 10px 14px 10px}
 .board{grid-template-columns:265px 1fr 320px}
 .tile .v{font-size:22px;word-break:break-word}
-@media (max-width:1250px){#map{inset:66px 8px 92px 8px}.floatcard{position:static;width:auto;margin-top:12px}}
 
 /* ---------- Alerts page (step 4) ---------- */
 .alertwrap{padding:14px 18px 18px;display:flex;flex-direction:column;gap:14px}
@@ -371,3 +359,41 @@ ul.drawer-list li{margin-bottom:4px}
 
 /* assistant: small grey notes in the chat ("your chat so far", "new chat") */
 .bubble.note{align-self:center;background:none;color:var(--muted);font-size:11px;padding:2px 6px}
+
+/* ---------------------------------------------------------------- Admin page */
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:1000px){.admin-grid{grid-template-columns:1fr}}
+.adform{display:flex;flex-direction:column;gap:10px;max-width:420px}
+.adform label{font-size:12px;color:var(--muted)}
+.adform input{display:block;width:100%;margin-top:5px;padding:8px 10px;background:#071211;
+  border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:14px}
+.adform button{align-self:flex-start;background:var(--accent);color:#052220;border:none;border-radius:8px;
+  padding:8px 16px;font-weight:700;cursor:pointer}
+.adform button:disabled{opacity:.5;cursor:wait}
+.adresult{min-height:18px;margin:0;font-size:12.5px;color:var(--muted)}
+.adresult.good{color:#3fb950}.adresult.bad{color:#ff7b72}
+.iconbtn.danger{margin-top:12px;border-color:rgba(218,54,51,.5);color:#ff7b72}
+.iconbtn.danger:hover{background:rgba(218,54,51,.12)}
+.admin-grid .mc-row{font-size:13px;padding:3px 0;align-items:center}
+.admin-grid .mc-label{width:200px;word-break:break-word;font-size:12px}
+
+/* the round S at the top right: a small drop-down menu (Admin panel, Log out) */
+.usermenu{position:relative}
+button.avatar{border:none;cursor:pointer;transition:box-shadow .15s;font-family:inherit;padding:0}
+button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="true"]{
+  box-shadow:0 0 0 3px rgba(46,230,197,.35);outline:none}
+.usermenu-list{position:absolute;right:0;top:calc(100% + 8px);min-width:210px;z-index:70;
+  background:rgba(12,26,25,.97);border:1px solid rgba(46,230,197,.3);border-radius:12px;padding:6px;
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.8);animation:um-in .14s ease-out}
+.usermenu-list[hidden]{display:none}
+.um-head{font-size:11px;color:var(--muted);padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.um-head b{color:var(--text)}
+.usermenu-list a,.usermenu-list button{display:block;width:100%;text-align:left;background:none;border:none;
+  color:var(--text);font-size:13px;padding:8px 10px;border-radius:8px;text-decoration:none;cursor:pointer;
+  font-family:inherit}
+.usermenu-list a span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.usermenu-list a:hover,.usermenu-list a:focus,.usermenu-list button:hover,.usermenu-list button:focus{
+  background:rgba(46,230,197,.08);outline:none}
+.usermenu-list form{margin:0}
+.usermenu-list button{color:#ff7b72}
+@keyframes um-in{from{opacity:0;transform:translateY(-4px)}}

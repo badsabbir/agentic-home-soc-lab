@@ -67,6 +67,8 @@ ALERT_RULES = {
     "T1059.001 Encoded PowerShell": {"playbook": "T1059.001-encoded-powershell.md", "min_severity": "High"},
     "T1087 PowerShell discovery burst": {"playbook": "T1087-powershell-discovery.md", "min_severity": "Medium"},
     "T1036.005 Masquerading splunkd.exe (wrong path)": {"playbook": "T1036.005-masquerading.md", "min_severity": "High"},
+    # Phase 8: Suricata (network camera on ai-mw), one alert per source -> target pair
+    "Suricata network alert": {"playbook": "suricata-network-alert.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 

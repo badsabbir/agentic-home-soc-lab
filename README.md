@@ -76,6 +76,11 @@ flowchart LR
   - The app looks up the real answer in Splunk first, then the AI explains it in plain words
   - Read-only: chat can never isolate a computer. That stays a button a person presses.
   - Only the lab owner can use it, and answers stay short because they pass through Discord's servers
+- [x] **Phase 8:** Suricata, the network camera (2026-12-10, see docs/08-suricata.md)
+  - Suricata 8 on ai-mw watches the traffic between all 5 machines (53,721 Emerging Threats rules)
+  - Its alerts go to Splunk (`index=suricata`), one Splunk alert per attacker -> target pair, then the same chain: AI triage with its own playbook -> IRIS -> Discord
+  - Tuned: known-harmless sources silenced per source only; the SOC Console's own kali check passed by a local rule
+  - Found and fixed on the way: siem accepted "logs" from kali on port 9997 (now only win-target and ai-mw)
 - [ ] **Final: the demo** (after everything else is finished)
   - Video-game style: the lab as a game world, the attacker as the enemy, the defences as guards and shields, and the viewer can play the analyst who decides
   - A short animated film (1–2 minutes): the attack travels across the five virtual computers, Splunk catches it, the AI triages it, IRIS opens a case and a human clicks Isolate in Discord

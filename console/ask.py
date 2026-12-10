@@ -137,6 +137,19 @@ def forget(chat_id):
     return {"ok": True}
 
 
+def chats_active():
+    with _chats_lock:
+        _tidy()
+        return len(_chats)
+
+
+def forget_all():
+    with _chats_lock:
+        count = len(_chats)
+        _chats.clear()
+    return count
+
+
 def _earlier_messages(chat_id):
     with _chats_lock:
         chat = _chats.get(chat_id)

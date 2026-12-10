@@ -26,6 +26,9 @@ from status import get_status
 import lab
 from machine import all_hosts, details as machine_details
 from chatlookup import lookup as chat_lookup
+import admin
+import ask as ask_module
+from status import SPLUNK_FINGERPRINT
 
 HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
@@ -64,14 +67,15 @@ async def security_headers(request: Request, call_next):
 
 
 def password_ok(password: str) -> bool:
-    """Hash what was typed the same way, then compare in constant time."""
-    _, salt_hex, digest_hex = PASSWORD_HASH.split(":")
-    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1)
-    return hmac.compare_digest(digest.hex(), digest_hex)
+    """Hash what was typed the same way, then compare in constant time. A password changed on the
+    Admin page (data/password.hash) wins over the one in .env."""
+    return admin.matches(password, admin.current_hash(PASSWORD_HASH))
 
 
 def logged_in(request: Request) -> bool:
-    return request.session.get("user") == "sabbir"
+    # "ep" = the session number this login got. Changing the password or "sign out everywhere else"
+    # raises the number, so every older session stops working at once.
+    return request.session.get("user") == "sabbir" and request.session.get("ep") == admin.epoch()
 
 
 STYLE = """
@@ -84,9 +88,11 @@ input{font-size:15px;padding:9px 11px;width:100%;margin-top:6px;background:#0712
 .box button{margin-top:16px;font-size:15px;padding:9px 18px;background:#2ee6c5;color:#052220;
   border:none;border-radius:8px;font-weight:700;cursor:pointer}
 .err{color:#ff7b72;min-height:20px;margin:0}
+.sub-note{color:#7e9a96;font-size:13px;margin:0 0 12px}
+.back{margin:18px 0 0;font-size:13px}.back a{color:#2ee6c5}
 """
 
-STATUS_BAR = """<script src="/static/status.js"></script>"""
+STATUS_BAR = """<script src="/static/status.js" defer></script><script src="/static/usermenu.js" defer></script>"""   # defer: run once the page (and its badge) exists
 
 
 def page(title: str, body: str, with_status: bool = False) -> HTMLResponse:
@@ -109,8 +115,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -118,16 +123,24 @@ OVERVIEW_PAGE = """<div class="shell">
     <span class="chip">Range: <b>Last 24 hours</b></span>
     <span class="chip">Indexes: <b>sysmon + wineventlog</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div id="ov-problems" class="problems" style="display:none"></div>
@@ -137,16 +150,6 @@ OVERVIEW_PAGE = """<div class="shell">
       <h1>Security Operations Center</h1>
       <p class="sub">Live lab telemetry &middot; <span id="ov-generated">loading...</span></p>
       <div id="map"></div>
-      <div class="floatcard">
-        <h3>Event activity, 24 h</h3>
-        <div id="spark"></div>
-        <div class="row"><span id="spark-from"></span><span id="spark-to"></span></div>
-      </div>
-      <div class="askbar">
-        <span class="tag">Ask the AI</span>
-        <span class="q">"Why did win-target trigger that alert?" - arrives in step 7</span>
-        <button class="send" type="button" disabled>Send</button>
-      </div>
     </section>
 
     <aside class="side">
@@ -176,6 +179,12 @@ OVERVIEW_PAGE = """<div class="shell">
     </aside>
 
     <section class="tiles" id="ov-tiles"></section>
+
+    <section class="card sparkcard">
+      <h2>Event activity <span class="note">24 h</span></h2>
+      <div id="spark"></div>
+      <div class="row"><span id="spark-from"></span><span id="spark-to"></span></div>
+    </section>
 
     <section class="card load">
       <h2>Load sequence <span class="note">last 60 minutes</span></h2>
@@ -271,8 +280,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -280,16 +288,24 @@ ALERTS_PAGE = """<div class="shell">
     <span class="chip">Showing: <b>the 60 newest alerts</b></span>
     <span class="chip">AI: <b>local Ollama</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div id="al-problem" class="problems" style="display:none"></div>
@@ -363,8 +379,7 @@ IP_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -372,16 +387,24 @@ IP_PAGE = """<div class="shell">
     <span class="chip">Through: <b>the triage app</b></span>
     <span class="chip">Answers kept: <b>24 hours</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div class="alertwrap">
@@ -455,8 +478,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -464,16 +486,24 @@ HUNT_PAGE = """<div class="shell">
     <span class="chip">Can read: <b>sysmon, wineventlog, _internal</b></span>
     <span class="chip">Can change: <b>nothing</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div class="alertwrap">
@@ -486,6 +516,9 @@ HUNT_PAGE = """<div class="shell">
             <option value="sysmon">sysmon</option>
             <option value="wineventlog">wineventlog</option>
             <option value="_internal">_internal (forwarder health)</option>
+            <option value="suricata_alerts">suricata - network alerts only</option>
+            <option value="suricata">suricata - all network events</option>
+            <option value="everything">everything (sysmon + wineventlog + suricata)</option>
           </select></label>
         <label>Time
           <select id="h-range">
@@ -496,6 +529,7 @@ HUNT_PAGE = """<div class="shell">
             <option value="7d">last 7 days</option>
           </select></label>
         <label>Host <input type="text" id="h-host" placeholder="win-target" autocomplete="off"></label>
+        <label>IP address <input type="text" id="h-ip" placeholder="192.168.50.50" autocomplete="off"></label>
         <label>Event code <input type="text" id="h-code" placeholder="1" autocomplete="off"></label>
         <label>Keyword <input type="text" id="h-keyword" placeholder="powershell" autocomplete="off"></label>
         <label>Rows
@@ -570,8 +604,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -579,16 +612,24 @@ CASES_PAGE = """<div class="shell">
     <span class="chip">Certificate: <b>verified, not skipped</b></span>
     <span class="chip">This page: <b>read-only</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div class="alertwrap">
@@ -654,8 +695,7 @@ HOSTS_PAGE = """<div class="shell">
   <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
-  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
-  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
 <div>
   <div class="topbar">
@@ -663,16 +703,24 @@ HOSTS_PAGE = """<div class="shell">
     <span class="chip">Network cards: <b>checked live</b></span>
     <span class="chip">This page: <b>read-only</b></span>
     <span class="grow"></span>
-    <div class="searchbox">
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
         <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
-    </div>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
     <span id="overall">checking...</span>
     <span id="checked-at"></span>
     <button class="iconbtn" id="check-now" type="button">Check now</button>
-    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
-    <div class="avatar">S</div>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
   </div>
   <ul id="checks"></ul>
   <div class="alertwrap">
@@ -731,6 +779,126 @@ HOSTS_PAGE = """<div class="shell">
 <script src="/static/hosts.js"></script>
 <script src="/static/bubble.js"></script>"""
 
+ADMIN_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Admin: <b>login and security</b></span>
+    <span class="chip">Secrets: <b>never shown</b></span>
+    <span class="grow"></span>
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <div id="ad-problem" class="problems" style="display:none"></div>
+    <section class="tiles alert-tiles" id="ad-tiles"></section>
+
+    <div class="admin-grid">
+      <section class="card">
+        <h2>Your session <button class="iconbtn" id="ad-lock" type="button">Lock the Admin panel now</button></h2>
+        <div id="ad-session"></div>
+        <button class="iconbtn danger" id="ad-signout" type="button">Sign out every other browser</button>
+        <p class="later">Use it if you forgot to log out somewhere. This browser stays logged in.</p>
+      </section>
+
+      <section class="card">
+        <h2>Change the console password</h2>
+        <form id="ad-pass" class="adform" autocomplete="off">
+          <label>Current password <input type="password" id="ad-current" required autocomplete="current-password"></label>
+          <label>New password (at least 12 characters) <input type="password" id="ad-new" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+          <label>New password again <input type="password" id="ad-repeat" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+          <button type="submit" id="ad-save">Change password</button>
+          <p class="adresult" id="ad-pass-result"></p>
+        </form>
+        <p class="later">A wrong current password counts as a failed login (5 in a row lock the login for
+          5 minutes). After the change every other browser is signed out.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Login history <span class="note" id="ad-log-note"></span></h2>
+      <div class="scroll">
+        <table class="events"><thead><tr><th>Time</th><th>What happened</th><th>From</th><th>Detail</th></tr></thead>
+          <tbody id="ad-log"></tbody></table>
+      </div>
+    </section>
+
+    <div class="admin-grid">
+      <section class="card">
+        <h2>Secrets and certificates <span class="note">values are never shown</span></h2>
+        <div id="ad-secrets"></div>
+      </section>
+      <section class="card">
+        <h2>Console</h2>
+        <div id="ad-console"></div>
+        <button class="iconbtn" id="ad-forget" type="button">Make the assistant forget all chats</button>
+      </section>
+    </div>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/admin.js"></script>
+<script src="/static/bubble.js"></script>"""
+
 
 @app.get("/login")
 def login_form(error: str = ""):
@@ -751,19 +919,26 @@ def login(request: Request, password: str = Form(...)):
     who = request.client.host if request.client else "unknown"
     if now < _fails["locked_until"]:
         log.warning("LOGIN BLOCKED (locked) from %s", who)
+        admin.record("blocked", who, "login is locked")
         return RedirectResponse("/login?error=locked", status_code=303)
     if password_ok(password):
         _fails["count"] = 0
         request.session.clear()            # start a fresh session
         request.session["user"] = "sabbir"
+        request.session["ep"] = admin.epoch()
+        request.session["at"] = int(now)
+        request.session["ip"] = who
         log.info("LOGIN OK from %s", who)
+        admin.record("ok", who)
         return RedirectResponse("/", status_code=303)
     _fails["count"] += 1
     log.warning("LOGIN FAILED from %s (%d in a row)", who, _fails["count"])
+    admin.record("failed", who, f"{_fails['count']} in a row")
     if _fails["count"] >= MAX_FAILS:
         _fails["count"] = 0
         _fails["locked_until"] = now + LOCK_SECONDS
         log.warning("LOGIN LOCKED for %d s after %d failures", LOCK_SECONDS, MAX_FAILS)
+        admin.record("locked", who, f"{LOCK_SECONDS // 60} min after {MAX_FAILS} wrong passwords")
         return RedirectResponse("/login?error=locked", status_code=303)
     return RedirectResponse("/login?error=wrong", status_code=303)
 
@@ -772,6 +947,8 @@ def login(request: Request, password: str = Form(...)):
 def logout(request: Request):
     if "chat" in request.session:
         forget_chat(request.session["chat"])    # logging out also forgets the assistant chat
+    if logged_in(request):
+        admin.record("logout", request.client.host if request.client else "unknown")
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
 
@@ -897,11 +1074,11 @@ def hunt_page(request: Request):
 
 @app.post("/api/hunt")
 def api_hunt(request: Request, index: str = Form("both"), range: str = Form("24h"),
-             host: str = Form(""), code: str = Form(""), keyword: str = Form(""),
+             host: str = Form(""), ip: str = Form(""), code: str = Form(""), keyword: str = Form(""),
              limit: str = Form("100")):
     if not logged_in(request):
         return JSONResponse({"error": "login required"}, status_code=401)
-    return run_hunt({"index": index, "range": range, "host": host,
+    return run_hunt({"index": index, "range": range, "host": host, "ip": ip,
                      "code": code, "keyword": keyword, "limit": limit})
 
 
@@ -939,6 +1116,154 @@ def api_hosts(request: Request, refresh: bool = False):
     if not logged_in(request):
         return JSONResponse({"error": "login required"}, status_code=401)
     return all_hosts(force=refresh)
+
+
+ADMIN_IDLE_SECONDS = 30 * 60      # the Admin panel locks itself after 30 minutes without use
+
+
+def admin_unlocked(request: Request, touch: bool = False) -> bool:
+    """Re-authentication: even when logged in, the Admin panel needs the password again.
+    It stays open while it is used; 30 minutes without an Admin action locks it again.
+    touch=True (opening the page, or an Admin action) restarts the 30 minutes. The page's own
+    30-second refresh does NOT count as use."""
+    if not logged_in(request):
+        return False
+    until = request.session.get("admin_until", 0)
+    if time.time() >= until:
+        request.session.pop("admin_until", None)
+        return False
+    if touch:
+        request.session["admin_until"] = int(time.time()) + ADMIN_IDLE_SECONDS
+    return True
+
+
+ADMIN_UNLOCK = """<div class="box"><h1>Admin panel</h1>
+<p class="sub-note">Type your console password again. The Admin panel locks itself after 30 minutes
+without use.</p>
+<p class="err">{msg}</p>
+<form method="post" action="/admin/unlock">
+  <label>Password<br><input type="password" name="password" autofocus required autocomplete="current-password"></label><br>
+  <button type="submit">Open the Admin panel</button>
+</form>
+<p class="back"><a href="/">Back to the console</a></p></div>"""
+
+
+@app.get("/admin")
+def admin_page(request: Request, error: str = ""):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    if not admin_unlocked(request, touch=True):
+        messages = {"wrong": "Wrong password.",
+                    "locked": "Too many wrong passwords - locked for 5 minutes.",
+                    "expired": "The Admin panel locked itself after 30 minutes without use."}
+        return page("SOC Console - Admin", ADMIN_UNLOCK.format(msg=messages.get(error, "")))
+    return page("SOC Console - Admin", ADMIN_PAGE, with_status=True)
+
+
+@app.post("/admin/unlock")
+def admin_unlock(request: Request, password: str = Form(...)):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    now = time.time()
+    who = request.client.host if request.client else "unknown"
+    if now < _fails["locked_until"]:
+        admin.record("blocked", who, "Admin unlock while locked")
+        return RedirectResponse("/admin?error=locked", status_code=303)
+    if password_ok(password):
+        _fails["count"] = 0
+        request.session["admin_until"] = int(now) + ADMIN_IDLE_SECONDS
+        admin.record("admin opened", who, "30 min without use locks it")
+        return RedirectResponse("/admin", status_code=303)
+    _fails["count"] += 1            # a wrong password here counts like a wrong login
+    log.warning("ADMIN UNLOCK FAILED from %s (%d in a row)", who, _fails["count"])
+    admin.record("wrong password (Admin)", who, f"{_fails['count']} in a row")
+    if _fails["count"] >= MAX_FAILS:
+        _fails["count"] = 0
+        _fails["locked_until"] = now + LOCK_SECONDS
+        admin.record("locked", who, f"{LOCK_SECONDS // 60} min after {MAX_FAILS} wrong passwords")
+        return RedirectResponse("/admin?error=locked", status_code=303)
+    return RedirectResponse("/admin?error=wrong", status_code=303)
+
+
+def admin_refused(request: Request):
+    """Answer for /api/admin* when the panel is not open (or no longer)."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return JSONResponse({"error": "admin locked"}, status_code=403)
+
+
+@app.get("/api/admin")
+def api_admin(request: Request):
+    if not admin_unlocked(request):
+        return admin_refused(request)
+    info = admin.health(HERE / ".env", ask_module.chats_active(), len(BOT_ASK_TOKEN) >= 32,
+                        lab.ip("case-bot"), SPLUNK_FINGERPRINT, len(lab.LAB["machines"]))
+    at = request.session.get("at")
+    info["session"] = {"since": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at)) if at else "?",
+                       "until": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at + 8 * 3600)) if at else "?",
+                       "from": request.session.get("ip", "?"),
+                       "now_from": request.client.host if request.client else "?"}
+    info["admin_until"] = time.strftime("%H:%M", time.localtime(request.session.get("admin_until", 0)))
+    info["lock"] = {"wrong_in_a_row": _fails["count"],
+                    "locked_for": max(0, int(_fails["locked_until"] - time.time()))}
+    return info
+
+
+@app.post("/api/admin/password")
+def api_admin_password(request: Request, current: str = Form(...), new: str = Form(...), repeat: str = Form(...)):
+    """Needs the CURRENT password again: a stolen, still-open browser cannot change it."""
+    if not admin_unlocked(request, touch=True):
+        return admin_refused(request)
+    who = request.client.host if request.client else "unknown"
+    now = time.time()
+    if now < _fails["locked_until"]:
+        return {"ok": False, "message": "Too many wrong passwords - wait 5 minutes."}
+    if not password_ok(current):
+        _fails["count"] += 1
+        admin.record("wrong current password", who, "on the Admin page")
+        if _fails["count"] >= MAX_FAILS:
+            _fails["count"] = 0
+            _fails["locked_until"] = now + LOCK_SECONDS
+            admin.record("locked", who, f"{LOCK_SECONDS // 60} min after {MAX_FAILS} wrong passwords")
+        return {"ok": False, "message": "The current password is wrong."}
+    _fails["count"] = 0
+    problem = admin.check_new_password(current, new, repeat)
+    if problem:
+        return {"ok": False, "message": problem}
+    try:
+        admin.save_password(new)
+    except (RuntimeError, OSError) as error:
+        return {"ok": False, "message": f"Not saved: {error}"}
+    request.session["ep"] = admin.bump_epoch()          # every OTHER session is now signed out
+    admin.record("password changed", who, "other sessions signed out")
+    log.warning("CONSOLE PASSWORD CHANGED from %s", who)
+    return {"ok": True, "message": "Password changed. Every other browser is now signed out."}
+
+
+@app.post("/api/admin/signout-others")
+def api_admin_signout(request: Request):
+    if not admin_unlocked(request, touch=True):
+        return admin_refused(request)
+    request.session["ep"] = admin.bump_epoch()
+    admin.record("signed out everywhere else", request.client.host if request.client else "unknown")
+    return {"ok": True}
+
+
+@app.post("/api/admin/forget-chats")
+def api_admin_forget(request: Request):
+    if not admin_unlocked(request, touch=True):
+        return admin_refused(request)
+    return {"ok": True, "forgotten": ask_module.forget_all()}
+
+
+@app.post("/api/admin/lock")
+def api_admin_lock(request: Request):
+    """'Lock now': close the Admin panel; the rest of the console stays logged in."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    request.session.pop("admin_until", None)
+    admin.record("admin locked", request.client.host if request.client else "unknown", "Lock now")
+    return {"ok": True}
 
 
 @app.get("/api/lab")
@@ -1009,6 +1334,8 @@ STATIC_FILES = {"status.js": "application/javascript",
                 "bubble.js": "application/javascript",
                 "cases.js": "application/javascript",
                 "hosts.js": "application/javascript",
+                "admin.js": "application/javascript",
+                "usermenu.js": "application/javascript",
                 "console.css": "text/css"}
 
 

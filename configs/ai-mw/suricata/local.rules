@@ -1,0 +1,9 @@
+# Local rules for the Agentic Home SOC Lab (ai-mw) - written by hand, never touched by suricata-update.
+# Location on the VM: /etc/suricata/local.rules (listed in suricata.yaml rule-files)
+# Local rule numbers (sid) use 9000000+, a range no public rule set uses.
+
+# The SOC Console (on ai-mw) checks every ~30 s whether kali is up: a knock on kali's SSH (22) and
+# Caldera (8888). Since kali counts as "outside" (HOME_NET), those repeated knocks matched an
+# "SSH scan OUTBOUND" rule (alert #20, 2026-12-10 23:17). "pass" = do not inspect THIS traffic only:
+# from ai-mw, to kali, on these two ports. A scan from ai-mw to anything else still alerts.
+pass tcp 192.168.50.20 any -> 192.168.50.50 [22,8888] (msg:"LAB pass: SOC Console health check of kali (ai-mw -> kali 22/8888)"; sid:9000001; rev:1;)

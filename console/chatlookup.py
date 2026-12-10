@@ -77,6 +77,21 @@ def _run(query):
         return None, str(problem)
 
 
+def _network_alerts(ip, minutes):
+    """Phase 8: Suricata alerts where this machine is the source OR the target - works for every
+    machine, also those that send no logs of their own (kali, siem, ai-mw, case-bot)."""
+    rows, problem = _run(f"search index=suricata event_type=alert (src_ip={ip} OR dest_ip={ip}) "
+                         f"earliest=-{minutes}m | stats count by alert.signature, src_ip, dest_ip "
+                         f"| sort - count | head 8")
+    if problem:
+        return "  - network alerts (Suricata): could not be read"
+    if not rows:
+        return "  - network alerts (Suricata): none"
+    items = "; ".join(f"{_short(r.get('alert.signature'), 90)} from {r.get('src_ip')} to {r.get('dest_ip')}"
+                      f" - {r.get('count')} times" for r in rows)
+    return f"  - network alerts (Suricata, {ip} as source or target): {items}"
+
+
 def _alerts(host, minutes):
     try:
         connection = triage_db()
@@ -112,8 +127,9 @@ def lookup(question):
     for m in machines:
         host = m["logs_as"]
         if not host:
-            lines.append(f"* {m['name']} ({m['ip']}): does not send its logs to Splunk, so there is no "
-                         f"activity to look up for it. Its status is in the system checks above.")
+            lines.append(f"* {m['name']} ({m['ip']}): does not send its own logs to Splunk, so there are no "
+                         f"program or Windows events for it. Its status is in the system checks above.")
+            lines.append(_network_alerts(m["ip"], minutes))
             continue
         searches = _searches(host, minutes)
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -142,6 +158,7 @@ def lookup(question):
                 lines.append(f"  - {title}: {items}")
             else:
                 lines.append(f"  - {title}: none")
+        lines.append(_network_alerts(m["ip"], minutes))
         picked, problem = _alerts(host, minutes)
         if problem:
             lines.append("  - alerts: the alert database could not be read")

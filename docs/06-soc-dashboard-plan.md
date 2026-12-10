@@ -601,3 +601,59 @@ The lab's asset list: `/hosts` (hosts.js), linked from the rail on every page (n
   Fix: rule 1 now splits questions into (a) this lab right now -> LAB FACTS only, and (b) general
   knowledge -> explain; plus a trusted REFERENCE list of Sysmon event IDs 1-29 in the rules, so a small
   model cannot mix up the numbers. Rule 7 also says: correct an earlier wrong answer.
+
+### 2026-12-10 - top bar fixed (Sabbir spotted it)
+- The status badge stayed on "checking..." and the strip of lights under the top bar stayed empty:
+  status.js was loaded at the very top of the page, so it ran before the badge existed and stopped
+  with an error. Old mistake from the Overview redesign (step 3). Fix: `<script ... defer>`, so it runs
+  once the page is built. Tested on the real app: "ALL SYSTEMS ONLINE" + the lights appear.
+- The search box in the top bar (6 pages) was still a disabled placeholder ("the Hunt page arrives in
+  step 6"). Now: type a word + Enter -> /hunt?keyword=... -> the Hunt page fills in Keyword and searches,
+  then tidies the address bar. The keyword is cleaned by hunt.py as before (quotes removed, max 80).
+- Left over: the "Ask the AI ... arrives in step 7" bar on the Overview still has a disabled Send button
+  (the floating bubble does that job now).
+- Overview layout (Sabbir's red boxes, 20:53): the title + "Live lab telemetry" line moved to the top
+  middle (centred); the "Event activity, 24 h" card moved out of the map into its own card under the
+  four small tiles (new grid area `spark`); the map now uses the whole width of the big panel, centred
+  under the title; the old "Ask the AI ... arrives in step 7" bar was removed (the floating robot does
+  that job). Files: main.py (Overview HTML), console.css.
+
+### 2026-12-10 - Admin panel (the gear) + the sparkle opens the chat
+Sabbir asked for an admin panel: change the console password, login info, "and some stuff".
+- **Sparkle** (side menu): opens the floating assistant's chat (bubble.js, `[data-open-chat]`).
+- **Gear -> /admin** (admin.py, admin.js):
+  - **Change the console password:** needs the CURRENT password (a wrong one counts as a failed login,
+    same 5-in-a-row lock); new one 12-128 characters, typed twice, not the same as the old. Saved as an
+    scrypt hash in `data/password.hash`, which wins over `.env`. `.env` stays read-only for the console.
+  - **Sessions:** every login carries a session number (`ep`); `data/session-epoch` holds the current one.
+    A password change or **"Sign out every other browser"** raises it -> all other sessions stop working
+    at once (signed cookies cannot be recalled one by one, so this is how they are cut off).
+  - **Login history:** logged in / wrong password / locked / tried while locked / logged out / wrong
+    current password / password changed / signed out everywhere, with time and address, in
+    `data/logins.jsonl` (append-only, 600). Tile: failed logins in 24 h, and whether the login is locked.
+  - **Secrets and certificates:** each secret setting set/missing (names only, never values), `.env`
+    permissions (warns if not 600), console + IRIS certificate expiry (days left), the Splunk pin, the
+    Discord chat door (open, only for case-bot), whether the data folder is writable.
+  - **Console:** running since, Python, machines in lab.json, assistant chats + "forget all chats".
+- Service file: `ReadWritePaths=/home/sabbir/soc-console/data` (the only folder it may write).
+  Setup: `mkdir --mode=700 ~/soc-console/data`, copy the service file, `daemon-reload`, restart.
+  First visit after the update: everyone is logged out once (old sessions have no session number).
+- **Forgot the password?** On ai-mw: `rm ~/soc-console/data/password.hash` -> the .env password
+  (make_password.py) works again. (make_password.py alone is not enough while that file exists.)
+- Tested on the real app: wrong current / too short / mismatch refused; change works; the other browser
+  is signed out (401); old password refused, new one accepted; "sign out others" works; history complete.
+- Change (Sabbir, 21:18): the gear is gone from the side menu; the **round S at the top right** opens the
+  Admin panel, and it **asks for the console password again** (re-authentication) even when logged in.
+  - Same password as the login. Wrong ones count as failed logins (history + the 5-in-a-row lock).
+  - Stays open while used: opening it or any Admin action gives 30 more minutes; the page's own
+    30-second refresh does not count. 30 minutes without use -> it locks itself (`admin_until` in the
+    session), the page goes back to the password box within 30 s ("locked itself after 30 minutes").
+  - "Lock the Admin panel now" button; logging out also closes it. Locking does not log you out of the
+    console. History shows "Admin panel opened / locked / wrong password (Admin panel)".
+  - Tested with only the console's clock moved forward: action at minute 20 -> still open at 45,
+    locked at 76; Lock now -> Admin 403, rest of the console still 200.
+- Change (Sabbir, 21:28): the round S opens a small **drop-down menu** ("Signed in as sabbir",
+  **Admin panel** - asks for your password, **Log out**) instead of going straight to Admin. The separate
+  "Log out" button in the top bar was removed (it lives in the menu now). usermenu.js, loaded on every
+  page with the status bar. Closes on a click elsewhere or Esc. Tested: opens, closes, Admin panel ->
+  password box, Log out -> login page.

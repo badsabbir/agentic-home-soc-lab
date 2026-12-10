@@ -1,0 +1,32 @@
+{
+ "search_name": "Suricata network alert",
+ "result": {
+  "_time": "1796936273",
+  "host": "win-target",
+  "source": "kali (lab attack machine)",
+  "src_ip": "192.168.50.50",
+  "dest_ip": "192.168.50.10",
+  "target_ports": [
+   "1433",
+   "1521",
+   "3306",
+   "5432",
+   "5810"
+  ],
+  "count": "9",
+  "kinds_of_alert": "5",
+  "signatures": [
+   "ET SCAN Potential VNC Scan 5800-5820",
+   "ET SCAN Suspicious inbound to MSSQL port 1433",
+   "ET SCAN Suspicious inbound to Oracle SQL port 1521",
+   "ET SCAN Suspicious inbound to PostgreSQL port 5432",
+   "ET SCAN Suspicious inbound to mySQL port 3306"
+  ],
+  "categories": [
+   "Attempted Information Leak",
+   "Potentially Bad Traffic"
+  ],
+  "suricata_severity": "2",
+  "last_seen": "2026-12-10 21:57:56"
+ }
+}
