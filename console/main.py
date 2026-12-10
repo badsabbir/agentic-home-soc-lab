@@ -16,13 +16,16 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from starlette.middleware.sessions import SessionMiddleware
 
 from alerts import get_alerts, report_for
-from ask import ask as ask_ai
+from ask import ask as ask_ai, forget as forget_chat, history as chat_history, new_chat_id
 from cases import get_cases
 from isolation import get_decisions
 from hunt import run as run_hunt
 from iplookup import lookup, recent_lookups
 from overview import get_overview
 from status import get_status
+import lab
+from machine import all_hosts, details as machine_details
+from chatlookup import lookup as chat_lookup
 
 HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
@@ -103,7 +106,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
   <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -198,6 +201,7 @@ OVERVIEW_PAGE = """<div class="shell">
     <header class="bot-head">
       <strong>Ask the AI</strong>
       <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
       <button class="iconbtn" id="bot-close" type="button">Close</button>
     </header>
     <div class="bot-log" id="bot-log"></div>
@@ -223,6 +227,7 @@ OVERVIEW_PAGE = """<div class="shell">
     </svg>
   </button>
 </div>
+<script src="/static/machinecard.js"></script>
 <script src="/static/overview.js"></script>
 <script src="/static/bubble.js"></script>"""
 
@@ -263,7 +268,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="on" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
   <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -319,6 +324,7 @@ ALERTS_PAGE = """<div class="shell">
     <header class="bot-head">
       <strong>Ask the AI</strong>
       <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
       <button class="iconbtn" id="bot-close" type="button">Close</button>
     </header>
     <div class="bot-log" id="bot-log"></div>
@@ -354,7 +360,7 @@ IP_PAGE = """<div class="shell">
   <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
   <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
   <a class="on" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -410,6 +416,7 @@ IP_PAGE = """<div class="shell">
     <header class="bot-head">
       <strong>Ask the AI</strong>
       <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
       <button class="iconbtn" id="bot-close" type="button">Close</button>
     </header>
     <div class="bot-log" id="bot-log"></div>
@@ -445,7 +452,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
   <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -524,6 +531,7 @@ HUNT_PAGE = """<div class="shell">
     <header class="bot-head">
       <strong>Ask the AI</strong>
       <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
       <button class="iconbtn" id="bot-close" type="button">Close</button>
     </header>
     <div class="bot-log" id="bot-log"></div>
@@ -559,7 +567,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
   <a class="on" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
-  <a class="soon" href="#" title="Hosts - later"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <div class="spacer"></div>
   <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -607,6 +615,7 @@ CASES_PAGE = """<div class="shell">
     <header class="bot-head">
       <strong>Ask the AI</strong>
       <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
       <button class="iconbtn" id="bot-close" type="button">Close</button>
     </header>
     <div class="bot-log" id="bot-log"></div>
@@ -633,6 +642,93 @@ CASES_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/cases.js"></script>
+<script src="/static/bubble.js"></script>"""
+
+HOSTS_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <div class="spacer"></div>
+  <a class="soon" href="#" title="Ask the AI - step 7"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+  <a class="soon" href="#" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Machines: <b>from lab.json</b></span>
+    <span class="chip">Network cards: <b>checked live</b></span>
+    <span class="chip">This page: <b>read-only</b></span>
+    <span class="grow"></span>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" placeholder="Search - the Hunt page arrives in step 6" disabled>
+    </div>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <form method="post" action="/logout"><button class="iconbtn" type="submit">Log out</button></form>
+    <div class="avatar">S</div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <div id="h-problem" class="problems" style="display:none"></div>
+    <section class="tiles alert-tiles" id="h-tiles"></section>
+
+    <section class="card">
+      <h2>Lab machines <span class="note" id="h-note"></span></h2>
+      <div class="scroll">
+        <table class="events hosts-table">
+          <thead><tr><th>Machine</th><th>IP address</th><th>Answers</th><th>Network card</th>
+            <th>Checks</th><th>Isolation</th><th>Logs</th><th>Last alert</th></tr></thead>
+          <tbody id="h-body"></tbody>
+        </table>
+      </div>
+      <p class="later">Click a machine for its full card. Names and IPs come from lab.json - change them
+        there. The network card column compares the card that really answers with the one saved in
+        lab.json: a different one means something else is using that address.</p>
+    </section>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/machinecard.js"></script>
+<script src="/static/hosts.js"></script>
 <script src="/static/bubble.js"></script>"""
 
 
@@ -674,6 +770,8 @@ def login(request: Request, password: str = Form(...)):
 
 @app.post("/logout")
 def logout(request: Request):
+    if "chat" in request.session:
+        forget_chat(request.session["chat"])    # logging out also forgets the assistant chat
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
 
@@ -697,7 +795,83 @@ def api_ask(request: Request, question: str = Form(...)):
     """The floating assistant. It can only read and explain - it changes nothing."""
     if not logged_in(request):
         return JSONResponse({"error": "login required"}, status_code=401)
-    return ask_ai(question)
+    return ask_ai(question, chat_id(request))
+
+
+def chat_id(request: Request) -> str:
+    """Each login gets its own chat id, kept in the signed session cookie. The chat itself stays on
+    ai-mw; the cookie only carries this random label."""
+    if "chat" not in request.session:
+        request.session["chat"] = new_chat_id()
+    return request.session["chat"]
+
+
+# ---------------------------------------------------------------- Phase 7: chat from Discord
+# The Discord bot on case-bot asks here. It has no login: instead it must (1) come from case-bot's IP,
+# (2) carry the long random BOT_ASK_TOKEN from .env, compared in constant time. No token in .env
+# = this door is closed. Like everything in the console it is read-only: chat can never isolate.
+BOT_ASK_TOKEN = os.environ.get("BOT_ASK_TOKEN", "")
+
+
+def bot_allowed(request: Request) -> bool:
+    if len(BOT_ASK_TOKEN) < 32:
+        return False
+    if not request.client or request.client.host != lab.ip("case-bot"):
+        return False
+    given = request.headers.get("authorization", "")
+    return hmac.compare_digest(given.encode(), f"Bearer {BOT_ASK_TOKEN}".encode())
+
+
+async def bot_body(request: Request):
+    try:
+        body = await request.json()
+        user = str(body.get("user", ""))
+        return (str(body.get("question", "")), user) if user.isdigit() else (None, None)
+    except ValueError:
+        return None, None
+
+
+@app.post("/api/bot/ask")
+async def api_bot_ask(request: Request):
+    if not bot_allowed(request):
+        log.warning("BOT ASK REFUSED from %s", request.client.host if request.client else "?")
+        return JSONResponse({"error": "not allowed"}, status_code=403)
+    question, user = await bot_body(request)
+    if question is None:
+        return JSONResponse({"error": "bad request"}, status_code=400)
+    # the slow parts (Splunk, the AI) run in a worker thread, so the console stays responsive
+    from starlette.concurrency import run_in_threadpool
+    extra = await run_in_threadpool(chat_lookup, question[:600])
+    return await run_in_threadpool(ask_ai, question, f"discord-{user}", extra, True)
+
+
+@app.post("/api/bot/new")
+async def api_bot_new(request: Request):
+    if not bot_allowed(request):
+        return JSONResponse({"error": "not allowed"}, status_code=403)
+    _, user = await bot_body(request)
+    if user is None:
+        return JSONResponse({"error": "bad request"}, status_code=400)
+    forget_chat(f"discord-{user}")
+    return {"ok": True}
+
+
+@app.get("/api/ask/history")
+def api_ask_history(request: Request):
+    """The chat so far, so it is still there after you change page."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return chat_history(chat_id(request))
+
+
+@app.post("/api/ask/new")
+def api_ask_new(request: Request):
+    """'New chat': forget this chat and start a fresh one."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    forget_chat(chat_id(request))
+    request.session["chat"] = new_chat_id()
+    return {"ok": True}
 
 
 @app.get("/cases")
@@ -753,6 +927,39 @@ def api_ip_recent(request: Request):
     return recent_lookups()
 
 
+@app.get("/hosts")
+def hosts_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Hosts", HOSTS_PAGE, with_status=True)
+
+
+@app.get("/api/hosts")
+def api_hosts(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return all_hosts(force=refresh)
+
+
+@app.get("/api/lab")
+def api_lab(request: Request):
+    """The machines from lab.json, for drawing the map. Login needed, like every /api route."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return lab.for_browser()
+
+
+@app.get("/api/machine/{machine_id}")
+def api_machine(request: Request, machine_id: str):
+    """Live details for one machine (the card on the map). Only ids from lab.json are accepted."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    data = machine_details(machine_id)
+    if data is None:
+        return JSONResponse({"error": "unknown machine"}, status_code=404)
+    return data
+
+
 @app.get("/api/isolation")
 def api_isolation(request: Request, refresh: bool = False):
     """What the analyst decided in Discord. Kept apart from /api/alerts on purpose: if case-bot is
@@ -795,11 +1002,13 @@ def api_status(request: Request, refresh: bool = False):
 
 STATIC_FILES = {"status.js": "application/javascript",
                 "overview.js": "application/javascript",
+                "machinecard.js": "application/javascript",
                 "alerts.js": "application/javascript",
                 "iplookup.js": "application/javascript",
                 "hunt.js": "application/javascript",
                 "bubble.js": "application/javascript",
                 "cases.js": "application/javascript",
+                "hosts.js": "application/javascript",
                 "console.css": "text/css"}
 
 

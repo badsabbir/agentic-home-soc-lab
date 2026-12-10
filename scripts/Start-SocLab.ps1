@@ -6,6 +6,10 @@
   1. Starts the 5 lab VMs one by one (siem first, so no logs are lost), in the background,
      and waits until each one answers on SSH before starting the next (the laptop is short
      on memory, so starting all at once could freeze it).
+     Every VMware command has a time limit: a VM that gets stuck or does not answer is
+     SKIPPED, and the script moves on to the next VM. When all VMs had their turn, it goes
+     back to the ones that had a problem, tries each once more, and if it still fails it
+     looks for the reason (VMware window question, lock folder, vmware.log) and says it.
   2. Starts Caldera on Kali if it is not already running.
   3. Checks every service and shows a summary.
      "ALL SYSTEMS ONLINE" appears ONLY if every check passed.
@@ -161,34 +165,124 @@ $logFile = Join-Path $logDir ('startup-{0:yyyy-MM-dd_HH-mm}.log' -f (Get-Date))
 Start-Transcript -Path $logFile | Out-Null
 
 # ---------------------------------------------------------------- 1. start the VMs
+# Run vmrun with a HARD time limit, like Invoke-Ssh, so one VM that hangs can never freeze the
+# whole run. (Seen 2026-12-10: siem's "start ... gui" waited forever, most likely on a question
+# box in its VMware window.) Stopping vmrun does NOT stop the VM - it only stops the waiting.
+function Invoke-Vmrun([string[]]$VmrunArgs, [int]$TimeoutSec) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $vmrun
+    $psi.Arguments = ($VmrunArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+        try { $p.Kill() } catch { }
+        return [pscustomobject]@{ Code = -1; Text = ''; TimedOut = $true }
+    }
+    # (no second WaitForExit() here: it could wait for VMware's window to close)
+    # VMware's own window can keep the output pipe open, so never wait long for the text.
+    $text = ''
+    if ($outTask.Wait(3000)) { $text += $outTask.Result }
+    if ($errTask.Wait(1000)) { $text += $errTask.Result }
+    return [pscustomobject]@{ Code = $p.ExitCode; Text = $text.Trim(); TimedOut = $false }
+}
+
+function Test-VmRunning($Vm) {
+    $r = Invoke-Vmrun @('-T', 'ws', 'list') 30
+    return ($r.Text.ToLower().Contains($Vm.Vmx.ToLower()))
+}
+
+# Try to switch a VM on: first in the background, then with its VMware window.
+# Returns '' if VMware accepted, otherwise a plain-English reason.
+function Start-LabVm($Vm) {
+    $r = Invoke-Vmrun @('-T', 'ws', 'start', $Vm.Vmx, 'nogui') 90
+    if (-not $r.TimedOut -and $r.Code -eq 0) { return '' }
+    $why = if ($r.TimedOut) { 'got no answer within 90 s' } else { "refused ($($r.Text))" }
+    Write-Host "  $($Vm.Name): background start $why - retrying with its VMware window..." -ForegroundColor Yellow
+    $r = Invoke-Vmrun @('-T', 'ws', 'start', $Vm.Vmx, 'gui') 120
+    if ($r.TimedOut)     { return 'start got stuck (no answer from VMware within 2 min)' }
+    if ($r.Code -ne 0)   { return "VMware could not start it: $($r.Text)" }
+    return ''
+}
+
+# Look for the reason a VM did not come up, and say it in plain words. Reads only; changes nothing.
+function Get-VmDiagnosis($Vm, [string]$WhatHappened) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("what happened: $WhatHappened")
+    if (-not (Test-Path -LiteralPath $Vm.Vmx)) {
+        $lines.Add("its VM file is missing: $($Vm.Vmx) - is the D: drive connected?")
+        return $lines
+    }
+    $folder = Split-Path -Parent $Vm.Vmx
+    $running = Test-VmRunning $Vm
+    if ($running) {
+        $lines.Add('VMware says it IS switched on, but it does not answer on the network (SSH port 22).')
+        $lines.Add('-> look at its VMware window: stuck while booting, a disk check, or a network problem?')
+    } else {
+        $lines.Add('VMware says it is NOT switched on.')
+        $lines.Add('-> look at its VMware window for a question box, e.g. "Did you move or copy it?"')
+        $lines.Add('   or "cannot get exclusive access" - answer it, then run the script again.')
+        $locks = @(Get-ChildItem -LiteralPath $folder -Filter '*.lck' -Directory -ErrorAction SilentlyContinue)
+        if ($locks.Count -gt 0) {
+            $lines.Add("lock folder(s) found although it is off: $(($locks | ForEach-Object { $_.Name }) -join ', ')")
+            $lines.Add('   VMware may think it is still open from an earlier start. Close VMware completely and')
+            $lines.Add('   try again; if it stays, ask before deleting anything.')
+        }
+    }
+    $log = Join-Path $folder 'vmware.log'
+    if (Test-Path -LiteralPath $log) {
+        $item = Get-Item -LiteralPath $log
+        if ($item.LastWriteTime -gt (Get-Date).AddMinutes(-30)) {
+            $hits = @(Select-String -LiteralPath $log -Pattern 'Msg_Post|msg\.[A-Za-z]+\.|\berror\b' -ErrorAction SilentlyContinue |
+                      Select-Object -Last 3)
+            if ($hits.Count -gt 0) {
+                $lines.Add("last messages in its vmware.log ($('{0:HH:mm}' -f $item.LastWriteTime)):")
+                foreach ($h in $hits) {
+                    $t = $h.Line.Trim()
+                    if ($t.Length -gt 160) { $t = $t.Substring(0, 160) + '...' }
+                    $lines.Add("   $t")
+                }
+            } else {
+                $lines.Add('its vmware.log was written recently but shows no error lines.')
+            }
+        } else {
+            $lines.Add("its vmware.log was not written in the last 30 min (last: $('{0:yyyy-MM-dd HH:mm}' -f $item.LastWriteTime)), so VMware never really started it.")
+        }
+    }
+    return $lines
+}
+
+# VMs that had a problem in round 1: name -> what happened. Filled below, used by the checks.
+$VmProblems = [ordered]@{}
+$VmDiagnosis = @{}
+
 if (-not $CheckOnly) {
-    Write-Step 'Starting the lab VMs, one by one'
+    Write-Step 'Starting the lab VMs, one by one (a VM that gets stuck is skipped and retried at the end)'
     $vmrun = Find-Vmrun
     if (-not $vmrun) {
         Write-Host '  vmrun.exe not found - VMs were NOT started.' -ForegroundColor Red
         Add-Result 'VMware vmrun' 'FAIL' 'vmrun.exe not found, so no VM was started. Set $VmrunPath at the top of the script.'
     } else {
-        $running = (& $vmrun -T ws list) -join "`n"
+        $ErrorActionPreference = 'Continue'
+        # ---- round 1: every VM once; a problem never blocks the next VM
         foreach ($vm in $Vms) {
             if (-not (Test-Path -LiteralPath $vm.Vmx)) {
                 Write-Host "  $($vm.Name): VM file not found: $($vm.Vmx) (is the D: drive connected?)" -ForegroundColor Red
+                $VmProblems[$vm.Name] = 'VM file not found'
                 continue
             }
-            if ($running.ToLower().Contains($vm.Vmx.ToLower())) {
+            if (Test-VmRunning $vm) {
                 Write-Host "  $($vm.Name): already running"
             } else {
                 Write-Host "  $($vm.Name): starting..."
-                $ErrorActionPreference = 'Continue'
-                # First try in the background (no window). Some VMs fail that way with
-                # "Error: Unknown error" (seen 2026-12-08 on case-bot, win-target, kali),
-                # but start fine WITH their VMware window - so then we retry with the window.
-                $msg = (& $vmrun -T ws start $vm.Vmx nogui 2>&1 | Out-String).Trim()
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host "  $($vm.Name): background start refused ($msg) - retrying with its VMware window..." -ForegroundColor Yellow
-                    $msg = (& $vmrun -T ws start $vm.Vmx gui 2>&1 | Out-String).Trim()
-                }
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host "  $($vm.Name): VMware could not start it. VMware says: $msg" -ForegroundColor Red
+                $why = Start-LabVm $vm
+                if ($why) {
+                    Write-Host "  $($vm.Name): $why - skipping it for now, will come back to it" -ForegroundColor Red
+                    $VmProblems[$vm.Name] = $why
                     continue
                 }
             }
@@ -197,7 +291,39 @@ if (-not $CheckOnly) {
             if (Wait-Until -TimeoutSec 300 -Test { Test-Port $ip 22 }) {
                 Write-Host "  $($vm.Name): up" -ForegroundColor Green
             } else {
-                Write-Host "  $($vm.Name): did not answer within 5 minutes" -ForegroundColor Red
+                Write-Host "  $($vm.Name): did not answer within 5 minutes - will come back to it" -ForegroundColor Red
+                $VmProblems[$vm.Name] = 'switched on, but did not answer within 5 minutes'
+            }
+        }
+
+        # ---- round 2: go back to the VMs that had a problem
+        if ($VmProblems.Count -gt 0) {
+            Write-Step "Going back to the VM(s) that had a problem: $($VmProblems.Keys -join ', ')"
+            foreach ($name in @($VmProblems.Keys)) {
+                $vm = $Vms | Where-Object { $_.Name -eq $name }
+                $ip = $vm.Ip
+                if (Test-Port $ip 22) {
+                    Write-Host "  $($name): it came up late - fine now" -ForegroundColor Green
+                    $VmProblems.Remove($name)
+                    continue
+                }
+                if (-not (Test-Path -LiteralPath $vm.Vmx)) { $VmDiagnosis[$name] = Get-VmDiagnosis $vm $VmProblems[$name]; continue }
+                if (-not (Test-VmRunning $vm)) {
+                    Write-Host "  $($name): second try..."
+                    $why = Start-LabVm $vm
+                    if ($why) { $VmProblems[$name] = "$($VmProblems[$name]); second try: $why" }
+                }
+                if (Test-VmRunning $vm) {
+                    Write-Host "  $($name): waiting for it to answer (up to 3 min)..."
+                    if (Wait-Until -TimeoutSec 180 -Test { Test-Port $ip 22 }) {
+                        Write-Host "  $($name): up on the second try" -ForegroundColor Green
+                        $VmProblems.Remove($name)
+                        continue
+                    }
+                }
+                Write-Host "  $($name): still not working. What I found:" -ForegroundColor Red
+                $VmDiagnosis[$name] = Get-VmDiagnosis $vm $VmProblems[$name]
+                foreach ($line in $VmDiagnosis[$name]) { Write-Host "     $line" -ForegroundColor Yellow }
             }
         }
     }
@@ -220,6 +346,9 @@ if (-not $CheckOnly) {
 Write-Step 'Checking the VMs'
 foreach ($vm in $Vms) {
     if (Test-Port $vm.Ip 22) { Add-Result "VM $($vm.Name)" 'OK' "answers at $($vm.Ip)" }
+    elseif ($VmDiagnosis.ContainsKey($vm.Name)) {
+        Add-Result "VM $($vm.Name)" 'FAIL' "no answer at $($vm.Ip) - see 'What I found' above"
+    }
     else                     { Add-Result "VM $($vm.Name)" 'FAIL' "no answer at $($vm.Ip)" }
 }
 

@@ -1,0 +1,40 @@
+{
+  "_read_me": [
+    "THE ONE PLACE for the lab's machines. The console (map, machine cards, status checks,",
+    "isolation lookup) reads everything about a machine from here. Change a name or an IP here,",
+    "then restart the console: sudo systemctl restart soc-console",
+    "id    = fixed key the code uses. Never change it.",
+    "name  = what you see on the map. Free to change.",
+    "ip    = where the machine lives. If it changes, change it here (and in the start script).",
+    "mac   = the machine's network card ID, as saved by you. Empty = the watchdog is off for it.",
+    "        The card shows the MAC it really sees; copy it here once to switch the watchdog on.",
+    "logs_as = the host name Splunk stores its logs under, or null if it sends no logs.",
+    "checks  = which status-bar checks belong to this machine. map = where it sits on the map,",
+    "          and sub = the small line under its name there."
+  ],
+  "network": "192.168.50.0/24",
+  "machines": [
+    {"id": "kali", "name": "kali", "ip": "192.168.50.50", "mac": "00:0c:29:70:fb:25",
+     "role": "attacker", "os": "Kali Linux",
+     "runs": ["Caldera (attack server, port 8888)"],
+     "logs_as": null, "checks": ["kali"], "map": {"x": 95, "y": 55, "sub": "attacker"}},
+    {"id": "win-target", "name": "win-target", "ip": "192.168.50.10", "mac": "00:0c:29:8c:4e:2e",
+     "role": "endpoint (the machine that gets attacked)", "os": "Windows 10",
+     "runs": ["Sysmon", "Splunk forwarder", "OpenSSH + isolation script"],
+     "logs_as": "win-target", "checks": ["win-target logs"], "map": {"x": 95, "y": 200, "sub": "endpoint"}},
+    {"id": "siem", "name": "siem", "ip": "192.168.50.30", "mac": "00:0c:29:28:b4:32",
+     "role": "SIEM (collects and searches the logs)", "os": "Ubuntu",
+     "runs": ["Splunk (web 8000, API 8089)"],
+     "logs_as": null, "checks": ["Splunk"], "map": {"x": 390, "y": 128, "sub": "Splunk"}},
+    {"id": "ai-mw", "name": "ai-mw", "ip": "192.168.50.20", "mac": "00:0c:29:e1:95:83",
+     "role": "triage + local AI", "os": "Ubuntu",
+     "runs": ["Triage app (port 8000)", "Ollama (local AI)", "SOC Console (port 8080)"],
+     "logs_as": null, "checks": ["Triage app", "Local AI"], "map": {"x": 680, "y": 55, "sub": "triage + local AI"}},
+    {"id": "case-bot", "name": "case-bot", "ip": "192.168.50.40", "mac": "00:0c:29:05:ab:81",
+     "role": "case management + Discord bot", "os": "Ubuntu Server",
+     "runs": ["DFIR-IRIS (port 443)", "Discord bot (soc-bot)"],
+     "logs_as": null, "checks": ["DFIR-IRIS", "Discord bot"], "map": {"x": 680, "y": 200, "sub": "IRIS + Discord bot"}}
+  ],
+  "links": [["kali", "win-target"], ["win-target", "siem"], ["siem", "ai-mw"],
+            ["ai-mw", "case-bot"], ["case-bot", "win-target"]]
+}

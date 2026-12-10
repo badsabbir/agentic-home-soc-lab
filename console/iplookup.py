@@ -16,9 +16,10 @@ import time
 import urllib.parse
 from datetime import datetime
 
+import lab
 from alerts import _connect as triage_db      # the same read-only connection used by the Alerts page
 
-TRIAGE_HOST = "192.168.50.20"
+TRIAGE_HOST = lab.ip("ai-mw")                  # IP from lab.json
 TRIAGE_PORT = 8000
 MIN_SECONDS_BETWEEN_LOOKUPS = 2               # the outside services have daily limits; do not hammer them
 _last_lookup = {"time": 0.0}

@@ -9,6 +9,7 @@
   var input = document.getElementById("bot-input");
   var send = document.getElementById("bot-send");
   var greeted = false;
+  var newChat = document.getElementById("bot-new");
 
   function bubble(cls, text) {
     var node = document.createElement("div");
@@ -19,14 +20,28 @@
     return node;
   }
 
+  function greet() {
+    bubble("ai", "I can see the lab's own checks and alert counts. Ask me things like "
+      + "\"is anything wrong right now?\", \"what is Sysmon event 1?\" or "
+      + "\"why is the badge not green?\". I remember your last few questions in this chat, so you "
+      + "can ask follow-ups. I can only look and explain - I cannot change anything.");
+  }
+
+  // The chat lives on ai-mw, so it is still there after you change page: draw it again.
   function open() {
     panel.hidden = false;
     bot.classList.add("open");
     if (!greeted) {
       greeted = true;
-      bubble("ai", "I can see the lab's own checks and alert counts. Ask me things like "
-        + "\"is anything wrong right now?\", \"what is Sysmon event 1?\" or "
-        + "\"why is the badge not green?\". I can only look and explain - I cannot change anything.");
+      fetch("/api/ask/history", { cache: "no-store" })
+        .then(function (reply) { return reply.ok ? reply.json() : null; })
+        .then(function (data) {
+          var turns = data && data.turns ? data.turns : [];
+          if (!turns.length) { greet(); return; }
+          bubble("note", "Your chat so far (I remember the last " + data.window + " questions):");
+          turns.forEach(function (turn) { bubble("me", turn.q); bubble("ai", turn.a); });
+        })
+        .catch(function () { greet(); });
     }
     input.focus();
   }
@@ -158,6 +173,19 @@
   });
 
   document.getElementById("bot-close").addEventListener("click", close);
+  if (newChat) {
+    newChat.addEventListener("click", function () {
+      fetch("/api/ask/new", { method: "POST", cache: "no-store" })
+        .then(function (reply) {
+          if (reply.status === 401) { window.location = "/login"; return; }
+          while (log.firstChild) { log.removeChild(log.firstChild); }
+          bubble("note", "New chat - I have forgotten the earlier questions.");
+          greet();
+          input.focus();
+        })
+        .catch(function () { bubble("bad", "The console did not answer - the old chat is still remembered."); });
+    });
+  }
   document.getElementById("bot-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var question = input.value.trim();

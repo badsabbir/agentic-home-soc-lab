@@ -21,12 +21,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+import lab
+
 HERE = Path(__file__).parent
-SPLUNK_HOST = "192.168.50.30"
+SPLUNK_HOST = lab.ip("siem")                  # all IPs come from lab.json
 # Splunk's API certificate, checked from both sides on 2026-12-08 (docs/06). Pinned: no other is trusted.
 SPLUNK_FINGERPRINT = "A21DC8BB7712CF2CCC8CE25318FFF3D73A288B58986694C28FC265F3D404113D"
-IRIS_HOST = "192.168.50.40"
-KALI_HOST = "192.168.50.50"
+IRIS_HOST = lab.ip("case-bot")
+KALI_HOST = lab.ip("kali")
+TRIAGE_HOST = lab.ip("ai-mw")
 IRIS_CERT = HERE / "tls" / "iris-cert.pem"      # the same certificate the triage app trusts
 CACHE_SECONDS = 20                               # never ask Splunk more often than this
 _cache = {"time": 0.0, "data": None}
@@ -72,7 +75,7 @@ def splunk_search(query, timeout=20):
 def check_splunk_and_logs():
     """One search answers two questions: does Splunk work, and do win-target's logs arrive?"""
     try:
-        rows = splunk_search("search (index=sysmon OR index=wineventlog) host=win-target earliest=-10m"
+        rows = splunk_search(f"search (index=sysmon OR index=wineventlog) host={lab.machine('win-target')['logs_as']} earliest=-10m"
                              " | stats count by index")
     except RuntimeError as problem:
         return [result("Splunk", "fail", str(problem)),
@@ -92,7 +95,7 @@ def check_splunk_and_logs():
 
 def check_triage_and_ai():
     try:
-        conn = http.client.HTTPConnection("192.168.50.20", 8000, timeout=5)
+        conn = http.client.HTTPConnection(TRIAGE_HOST, 8000, timeout=5)
         conn.request("GET", "/health")
         health = json.loads(conn.getresponse().read())
         conn.close()
@@ -138,7 +141,7 @@ def check_bot():
              "-o", "StrictHostKeyChecking=yes",
              "-o", "ConnectTimeout=10",
              "-F", "/dev/null",
-             "sabbir@192.168.50.40"],
+             "sabbir@" + IRIS_HOST],
             capture_output=True, text=True, timeout=15)
     except subprocess.TimeoutExpired:
         return [result("Discord bot", "unknown", "case-bot did not answer within 15 s")]

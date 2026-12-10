@@ -18,8 +18,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import lab
+
 HERE = Path(__file__).parent
-CASE_BOT = "sabbir@192.168.50.40"
+CASE_BOT = "sabbir@" + lab.ip("case-bot")      # IP from lab.json
 CACHE_SECONDS = 30
 _cache = {"time": 0.0, "data": None}
 _lock = threading.Lock()
@@ -53,6 +55,48 @@ def _read():
     return decisions, None
 
 
+# Which decisions change whether a host is cut off. "dismissed" does not, so it is ignored here.
+HOST_STATES = {"isolating": "isolating", "isolated": "isolated",
+               "isolation failed": "failed", "released": "released"}
+
+
+def _host_states(decisions):
+    """For each host, the LATEST isolate/release decision the bot recorded for any of its alerts.
+
+    The bot stores decisions per IRIS alert number; the triage app's database says which host each
+    IRIS alert was about. Read-only, like everywhere else in the console. Returns (hosts, problem)."""
+    if not decisions:
+        return {}, None
+    try:
+        from alerts import _connect               # the same read-only connection as the Alerts page
+        connection = _connect()
+        try:
+            rows = connection.execute("SELECT iris_alert_id, host FROM alerts "
+                                      "WHERE iris_alert_id IS NOT NULL AND host IS NOT NULL").fetchall()
+        finally:
+            connection.close()
+    except Exception as problem:                  # no database -> say so, never guess a host
+        return None, f"could not read the triage database: {problem}"[:140]
+
+    hosts = {}
+    for row in rows:
+        try:
+            item = decisions.get(int(row["iris_alert_id"]))
+        except (TypeError, ValueError):
+            continue
+        if not item or not item["decision"]:
+            continue
+        state = HOST_STATES.get(item["decision"].lower())
+        if not state:
+            continue
+        name = str(row["host"]).strip().lower()
+        at = item["at"] or ""
+        if name not in hosts or at > hosts[name]["at"]:       # "YYYY-MM-DD HH:MM:SS" sorts as text
+            hosts[name] = {"state": state, "by": item["by"], "at": at,
+                           "iris_id": int(row["iris_alert_id"])}
+    return hosts, None
+
+
 def get_decisions(force=False):
     with _lock:
         if not force and _cache["data"] and time.time() - _cache["time"] < CACHE_SECONDS:
@@ -69,7 +113,9 @@ def get_decisions(force=False):
                 counts["dismissed"] += 1
             elif "fail" in word:
                 counts["failed"] += 1
+        hosts, host_problem = _host_states(decisions) if decisions is not None else (None, None)
         data = {"decisions": decisions, "counts": counts if decisions is not None else None,
-                "problem": problem, "read_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+                "hosts": hosts, "problem": problem or host_problem,
+                "read_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
         _cache.update(time=time.time(), data=data)
         return data

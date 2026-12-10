@@ -291,3 +291,83 @@ ul.drawer-list li{margin-bottom:4px}
 
 /* the Discord bot's decision */
 .pill-isolated{color:#ffd9a6;background:rgba(219,142,48,.16);border-color:#5c4220}
+
+/* ---------------------------------------------------------------- machine card (3D, see-through) */
+.node-hit{cursor:pointer;outline:none}
+.node-hit:hover circle:nth-of-type(2), .node-hit:focus circle:nth-of-type(2){stroke-width:3}
+.mc-stage{position:fixed;inset:0;pointer-events:none;z-index:60;perspective:1100px;display:none}
+.mc-stage.mc-on{display:block}
+.mc-card{position:absolute;width:330px;pointer-events:auto;perspective:900px;transform-origin:left center}
+.mc-card[data-side="left"]{transform-origin:right center}
+.mc-tilt{position:relative;transition:transform .18s ease-out;
+  border-radius:16px;--mx:50%;--my:30%}
+.mc-glass{position:absolute;inset:0;border-radius:16px;
+  background:linear-gradient(160deg,rgba(20,44,41,.88),rgba(6,16,15,.86));
+  backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%);
+  border:1px solid rgba(46,230,197,.35);
+  box-shadow:0 30px 60px -18px rgba(0,0,0,.75),0 0 0 1px rgba(46,230,197,.06),
+             inset 0 1px 0 rgba(255,255,255,.08),0 0 28px -6px rgba(46,230,197,.35)}
+.mc-shine{position:absolute;inset:0;border-radius:16px;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle at var(--mx) var(--my),rgba(46,230,197,.18),transparent 55%)}
+.mc-flash{position:absolute;inset:0;border-radius:16px;overflow:hidden;pointer-events:none}
+.mc-flash::after{content:"";position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg)}
+.mc-enter .mc-flash::after{animation:mc-sweep .9s .25s ease-out 1}
+.mc-body{position:relative;padding:14px 16px 12px;font-size:12.5px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.mc-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.mc-dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 10px currentColor;flex:none}
+.mc-names{flex:1;min-width:0}
+.mc-name{font-size:17px;font-weight:700;letter-spacing:.3px}
+.mc-role{color:var(--muted);font-size:11.5px}
+.mc-close{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;width:26px;
+  height:26px;font-size:16px;line-height:1;cursor:pointer}
+.mc-close:hover{color:var(--accent);border-color:var(--accent2)}
+.mc-section{border-top:1px solid rgba(46,230,197,.14);padding-top:8px;margin-top:8px}
+.mc-title{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.mc-row{display:flex;gap:10px;align-items:flex-start;padding:2px 0}
+.mc-label{width:82px;flex:none;color:var(--muted)}
+.mc-value{flex:1;min-width:0;word-break:break-word}
+.mc-mono{font-family:Consolas,monospace;color:var(--accent);font-size:12px}
+.mc-runs{margin:0;padding-left:16px}
+.mc-chip{display:inline-block;border-left:3px solid var(--chip);padding:1px 7px;border-radius:5px;
+  background:rgba(255,255,255,.05)}
+.mc-note{color:var(--muted);font-size:11.5px;margin:3px 0}
+.mc-bad{color:#ff8a84}
+.mc-wait{color:var(--muted);animation:mc-blink 1.2s infinite}
+.mc-foot{margin-top:10px;color:var(--muted);font-size:10.5px;text-align:right}
+/* swing out of the machine like a door, with a little overshoot */
+.mc-card.mc-enter{animation:mc-in .55s cubic-bezier(.2,1.25,.35,1) both}
+.mc-card[data-side="left"].mc-enter{animation-name:mc-in-left}
+.mc-card.mc-closing{animation:mc-out .2s ease-in both}
+.mc-card.mc-ping .mc-glass{animation:mc-glow .7s ease-out 1}
+@keyframes mc-in{0%{opacity:0;transform:rotateY(-78deg) rotateX(14deg) translateZ(-160px) scale(.5)}
+  55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes mc-in-left{0%{opacity:0;transform:rotateY(78deg) rotateX(14deg) translateZ(-160px) scale(.5)}
+  55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes mc-out{to{opacity:0;transform:rotateX(-12deg) translateZ(-120px) scale(.8)}}
+@keyframes mc-sweep{to{left:130%}}
+@keyframes mc-glow{0%{box-shadow:0 0 0 1px rgba(46,230,197,.6),0 0 40px rgba(46,230,197,.5)}}
+@keyframes mc-blink{50%{opacity:.4}}
+@media (prefers-reduced-motion: reduce){
+  .mc-card.mc-enter,.mc-card[data-side="left"].mc-enter{animation:mc-fade .2s ease-out both}
+  .mc-enter .mc-flash::after{animation:none}
+  @keyframes mc-fade{from{opacity:0}}
+}
+
+/* ---------------------------------------------------------------- Hosts page */
+.hosts-table .hrow{cursor:pointer;transition:background .15s}
+.hosts-table .hrow:hover,.hosts-table .hrow:focus{background:rgba(46,230,197,.05);outline:none}
+.hname{font-weight:600;font-size:13.5px}
+.hrole{color:var(--muted);font-size:11px;margin-top:2px}
+.hmac{font-family:Consolas,monospace;color:var(--muted);font-size:11px;margin-top:3px}
+.hcheck+.hcheck{margin-top:3px}
+.htag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;
+  border:1px solid currentColor}
+.htag-ok{color:#3fb950;background:rgba(46,160,67,.10)}
+.htag-bad{color:#ff7b72;background:rgba(218,54,51,.14)}
+.htag-warn{color:#e3b341;background:rgba(210,153,34,.12)}
+.htag-unk{color:#8b949e;background:rgba(110,118,129,.12)}
+.muted{color:var(--muted)}
+
+/* assistant: small grey notes in the chat ("your chat so far", "new chat") */
+.bubble.note{align-self:center;background:none;color:var(--muted);font-size:11px;padding:2px 6px}

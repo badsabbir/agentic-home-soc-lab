@@ -35,14 +35,8 @@
   }
 
   // ---------------------------------------------------------------- lab map
-  var NODES = [
-    { name: "kali", sub: "attacker", x: 95, y: 55, checks: ["kali"] },
-    { name: "win-target", sub: "endpoint", x: 95, y: 200, checks: ["win-target logs"] },
-    { name: "siem", sub: "Splunk", x: 390, y: 128, checks: ["Splunk"] },
-    { name: "ai-mw", sub: "triage + local AI", x: 680, y: 55, checks: ["Triage app", "Local AI"] },
-    { name: "case-bot", sub: "IRIS + Discord bot", x: 680, y: 200, checks: ["DFIR-IRIS", "Discord bot"] }
-  ];
-  var LINKS = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]];
+  // The machines come from lab.json (via /api/lab): change a name or IP there, never here.
+  var NODES = [], LINKS = [], labProblem = null, selectedId = null;
 
   function worstState(names, byName) {
     var state = "ok", seen = false;
@@ -56,17 +50,64 @@
     return seen ? state : "none";
   }
 
+  // Isolation, as the Discord bot last recorded it (from /api/isolation). null = not known yet.
+  var ISO = { isolated: { colour: COLOR.fail, word: "ISOLATED" },
+              isolating: { colour: "#d29922", word: "ISOLATING…" },
+              failed: { colour: "#d29922", word: "ISOLATE FAILED" } };
+  var isoHosts = null, isoProblem = null, lastChecks = null;
+
+  function isoFor(node) {
+    return isoHosts ? isoHosts[(node.logs_as || node.name).toLowerCase()] || null : null;
+  }
+
+  function drawIsolation(sheet, node) {
+    var item = isoFor(node);
+    var look = item ? ISO[item.state] : null;
+    if (!look) { return; }                       // released, dismissed or never touched: nothing to show
+    var mark = s("g", {});
+    mark.appendChild(s("title", {}, node.name + ": " + item.state + " by " + (item.by || "?") + " at "
+      + (item.at || "?") + " (IRIS alert " + item.iris_id + "). Last decision recorded by the bot, "
+      + "not a live reading of the host."));
+    mark.appendChild(s("circle", { cx: node.x, cy: node.y, r: 27, fill: "none", stroke: look.colour,
+                                   "stroke-width": "2", "stroke-dasharray": "4 3" }));
+    mark.appendChild(s("rect", { x: node.x - 40, y: node.y - 47, width: 80, height: 15, rx: 4,
+                                 fill: look.colour }));
+    mark.appendChild(s("text", { x: node.x, y: node.y - 36.5, "text-anchor": "middle", fill: "#ffffff",
+                                 "font-size": "8.5", "font-weight": "700", "letter-spacing": ".6" },
+                       look.word));
+    sheet.appendChild(mark);
+  }
+
+  function openCard(node, target) {
+    selectedId = node.id;
+    // open first (while the clicked circle still exists), then redraw: the redraw hands the card
+    // the new circle through follow(), so it stays next to the right machine
+    if (window.SocMachineCard) {
+      window.SocMachineCard.open(node, target, function () { selectedId = null; drawMap(lastChecks); });
+    }
+    drawMap(lastChecks);
+  }
+
   function drawMap(checks) {
+    lastChecks = checks;
     var sheet = box("map", "0 0 780 260");
     sheet.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    if (!NODES.length) {
+      sheet.appendChild(s("text", { x: 390, y: 130, "text-anchor": "middle", class: "node-sub" },
+                          labProblem ? "could not load the lab: " + labProblem : "loading the lab…"));
+      return;
+    }
     var byName = {};
     (checks || []).forEach(function (c) { byName[c.name] = c; });
 
     // Work out every node's state first: a link may only pulse when BOTH ends are known good.
-    var states = NODES.map(function (node) { return worstState(node.checks, byName); });
+    var states = {};
+    NODES.forEach(function (node) { states[node.id] = worstState(node.checks, byName); });
+    var at = {};
+    NODES.forEach(function (node) { at[node.id] = node; });
 
     LINKS.forEach(function (pair) {
-      var a = NODES[pair[0]], b = NODES[pair[1]];
+      var a = at[pair[0]], b = at[pair[1]];
       var left = states[pair[0]], right = states[pair[1]];
       var broken = left === "fail" || right === "fail";
       var flowing = left === "ok" && right === "ok";
@@ -83,18 +124,58 @@
       sheet.appendChild(flow);
     });
 
-    NODES.forEach(function (node, index) {
-      var state = states[index];
+    NODES.forEach(function (node) {
+      var state = states[node.id];
       var colour = state === "none" ? "#395c57" : COLOR[state];
-      sheet.appendChild(s("circle", { cx: node.x, cy: node.y, r: 30, fill: colour, opacity: ".10" }));
-      sheet.appendChild(s("circle", { cx: node.x, cy: node.y, r: 21, fill: "#0a1a19",
-                                      stroke: colour, "stroke-width": "2" }));
-      sheet.appendChild(s("circle", { cx: node.x, cy: node.y, r: 5, fill: colour }));
-      sheet.appendChild(s("text", { x: node.x, y: node.y + 42, "text-anchor": "middle",
-                                    class: "node-label" }, node.name));
-      sheet.appendChild(s("text", { x: node.x, y: node.y + 55, "text-anchor": "middle",
-                                    class: "node-sub" }, node.sub));
+      node.state = state;
+      // One clickable group per machine: mouse click, or Tab + Enter from the keyboard.
+      var g = s("g", { class: "node-hit" + (selectedId === node.id ? " picked" : ""), tabindex: "0",
+                       role: "button", "aria-label": node.name + " - show details" });
+      g.appendChild(s("title", {}, node.name + " (" + node.ip + ") - click for details"));
+      if (selectedId === node.id) {
+        g.appendChild(s("circle", { cx: node.x, cy: node.y, r: 34, fill: "none", stroke: ACCENT,
+                                    "stroke-width": "1.5", opacity: ".9" }));
+      }
+      g.appendChild(s("circle", { cx: node.x, cy: node.y, r: 30, fill: colour, opacity: ".10" }));
+      var ring = s("circle", { cx: node.x, cy: node.y, r: 21, fill: "#0a1a19",
+                               stroke: colour, "stroke-width": "2" });
+      g.appendChild(ring);
+      g.appendChild(s("circle", { cx: node.x, cy: node.y, r: 5, fill: colour }));
+      g.appendChild(s("text", { x: node.x, y: node.y + 42, "text-anchor": "middle",
+                                class: "node-label" }, node.name));
+      g.appendChild(s("text", { x: node.x, y: node.y + 55, "text-anchor": "middle",
+                                class: "node-sub" }, node.sub));
+      g.addEventListener("click", function (event) { event.stopPropagation(); openCard(node, ring); });
+      g.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openCard(node, ring); }
+      });
+      sheet.appendChild(g);
+      drawIsolation(sheet, node);
+      if (selectedId === node.id && window.SocMachineCard) { window.SocMachineCard.follow(ring); }
     });
+    if (isoProblem) {                            // unknown is not "not isolated": say it out loud
+      sheet.appendChild(s("text", { x: 390, y: 252, "text-anchor": "middle", class: "node-sub" },
+                          "isolation state unknown: " + isoProblem));
+    }
+  }
+
+  function loadLab() {
+    fetch("/api/lab", { cache: "no-store" })
+      .then(function (reply) {
+        if (reply.status === 401) { window.location = "/login"; return null; }
+        return reply.ok ? reply.json() : null;
+      })
+      .then(function (data) {
+        if (!data || !data.machines) { labProblem = "no answer from /api/lab"; drawMap(lastChecks); return; }
+        NODES = data.machines.map(function (m) {
+          return { id: m.id, name: m.name, ip: m.ip, role: m.role, os: m.os, logs_as: m.logs_as,
+                   checks: m.checks, x: m.map.x, y: m.map.y, sub: m.map.sub };
+        });
+        LINKS = data.links;
+        labProblem = null;
+        drawMap(lastChecks);
+      })
+      .catch(function () { labProblem = "the console did not answer"; drawMap(lastChecks); });
   }
 
   // ---------------------------------------------------------------- panels
@@ -350,12 +431,26 @@
       .catch(function () { drawMap(null); });
   }
 
-  drawMap(null);                       // draw the lab straight away, grey, then colour it in
+  function loadIsolation(force) {
+    fetch("/api/isolation" + (force ? "?refresh=true" : ""), { cache: "no-store" })
+      .then(function (reply) { return reply.ok ? reply.json() : null; })
+      .then(function (data) {
+        isoHosts = data && data.hosts ? data.hosts : null;
+        isoProblem = !data ? "the console did not answer" : (data.problem || null);
+        drawMap(lastChecks);
+      })
+      .catch(function () { isoHosts = null; isoProblem = "the console did not answer"; drawMap(lastChecks); });
+  }
+
+  drawMap(null);                       // "loading the lab...", then the machines from lab.json
+  loadLab();
   loadMap();
+  loadIsolation(false);
   loadTriage();
   load(false);
-  document.getElementById("check-now").addEventListener("click", function () { load(true); loadMap(); loadTriage(); });
+  document.getElementById("check-now").addEventListener("click", function () { load(true); loadMap(); loadTriage(); loadIsolation(true); });
   setInterval(function () { load(false); }, 60000);
   setInterval(loadMap, 30000);
+  setInterval(function () { loadIsolation(false); }, 60000);
   setInterval(loadTriage, 30000);
 }());

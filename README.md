@@ -70,7 +70,8 @@ flowchart LR
     - Results are saved so the same IP isn't checked twice in a day, and the AI can use them as facts in its report
     - Safety: private lab addresses (192.168.x.x, 10.x.x.x, 127.x.x.x) are never sent outside, and the API keys stay in `.env`, never in this repo
   - Free space for my own custom panels, added over time as the lab grows
-- [ ] **Phase 7:** chat with the bot in Discord
+- [x] **Phase 7:** chat with the bot in Discord (done 2026-12-10, see docs/07-discord-chat.md)
+  - Just write to the bot in a private message ("new chat" makes it forget); `/ask` also works in the server
   - Ask questions like *"What else happened on win-target in the last hour?"*
   - The app looks up the real answer in Splunk first, then the AI explains it in plain words
   - Read-only: chat can never isolate a computer. That stays a button a person presses.

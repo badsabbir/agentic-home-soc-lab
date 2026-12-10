@@ -492,9 +492,9 @@ with `textContent`, never `innerHTML`, so a command line or a case title can nev
 `/api/...` route needs the login.
 
 ### Still open
-- a **Hosts** page (the last dimmed icon in the rail)
-- the Overview's lab map does not yet show isolation state
-- the assistant has no memory between questions (each one stands alone)
+- ~~a **Hosts** page (the last dimmed icon in the rail)~~ done 2026-12-10 (see below)
+- ~~the Overview's lab map does not yet show isolation state~~ done 2026-12-10 (see below)
+- ~~the assistant has no memory between questions (each one stands alone)~~ done 2026-12-10 (see below)
 
 ### 2026-12-09 - deployed steps 1-8 and checked live
 - Deployed from the laptop: `scp *.py *.js console.css ai:~/soc-console/`, then `sudo systemctl restart soc-console`.
@@ -512,3 +512,92 @@ with `textContent`, never `innerHTML`, so a command line or a case title can nev
 - Test: `/api/ping` -> pong, `/manage/cases/list` -> HTTP 200; the Cases page lists the cases.
 - Lesson: pasting `read -s ...` together with the next lines lets `read` swallow a command line instead
   of the key (gave a false HTTP 401). Put secrets in the file with nano and test by reading the file.
+
+### 2026-12-10 - isolation state on the lab map
+- The bot records decisions per **IRIS alert**, not per host. `isolation.py` now joins them with the
+  triage database (read-only: which IRIS alert was about which host) and, for each host, keeps the
+  **latest** isolate/release decision. `/api/isolation` returns this as `hosts`.
+  "dismissed" does not change a host, so it is ignored for the map.
+- The map (overview.js) draws a dashed ring and a badge on the node: red **ISOLATED**, amber
+  **ISOLATING...** or **ISOLATE FAILED**. Released hosts show nothing. Hovering shows who, when and the
+  IRIS alert number, with the same warning as the Alerts page: last decision recorded, not a live reading.
+- If case-bot does not answer, the map says **"isolation state unknown: ..."** instead of showing
+  nothing, because unknown is not the same as "not isolated".
+- Its own request, every 60 s, so a sleeping case-bot never slows the map down.
+- Files: console/isolation.py, console/overview.js.
+
+### 2026-12-10 - machine cards on the lab map (3D) + lab.json + network card watchdog
+Sabbir's idea: click a machine on the map -> a small see-through card with its details, which must
+follow along if a name or IP changes later.
+
+**One place for the machines: `console/lab.json`.** Before this, the IPs were written in 4 files
+(status.py, isolation.py, iplookup.py and the map in overview.js). Now `lab.py` reads lab.json at start
+and everything asks it (`lab.ip("siem")`). lab.json is checked strictly at start (names, IPs inside
+192.168.50.0/24, no duplicates, MAC format): a mistake stops the console with a clear message in
+`journalctl --unit soc-console`, instead of quietly showing wrong data.
+- `id` never changes (the code uses it); `name`, `ip`, `role`, `os`, `runs`, `map` can.
+- The start script (`scripts/Start-SocLab.ps1`) and `~/.ssh/config` still have their own copy of the IPs.
+- If an IP changes, two security checks will (correctly) complain until updated: the SSH `known_hosts`
+  entries on ai-mw (keyed by IP) and, for IRIS, the pinned certificate if it names the IP.
+
+**The card** (`machinecard.js`, styles in console.css): swings out of the machine like a door (3D, with
+a small overshoot and a light sweep), leans towards the mouse, glass look. Esc or a click elsewhere
+closes it. Keyboard: Tab to a machine, Enter. Fixed facts show at once; the live part comes from
+`/api/machine/<id>` (login needed, only ids from lab.json accepted) and refreshes every 15 s.
+Reduced-motion setting in Windows -> a plain fade instead of the 3D swing.
+
+**Live part** (`machine.py`): answers on port 22? · its status-bar checks · isolation (bot's last
+decision) · Splunk logs in 24 h + minutes since the last one (only machines with `logs_as`) · last alert
+from the triage database. Anything that cannot be read says so.
+
+**Network card watchdog (option 2):** a VM's network card has a fixed ID, the MAC address. After knocking
+on port 22, the console reads ai-mw's ARP table (`/proc/net/arp`: which IP is which card right now) and
+compares it with the MAC saved in lab.json:
+- same -> "matches" (it really is this machine)
+- different -> red "DIFFERENT CARD": something else is using this address (spoofing / IP conflict) or
+  the VM's card was replaced
+- machine silent, but its saved card is seen at another IP -> "seen elsewhere": its IP probably changed
+- nothing saved yet -> "not saved yet" + the MAC it sees, to copy into lab.json (on purpose by hand)
+The console only warns. It never edits lab.json itself: a machine suddenly appearing at a known
+address is exactly what an attacker would try, so a human decides.
+Files: lab.json, lab.py, machine.py, machinecard.js (new); main.py, status.py, isolation.py, iplookup.py,
+overview.js, console.css (changed).
+
+**2026-12-10 - watchdog switched on.** MACs read on ai-mw (`ip neigh show`, after a knock on port 22;
+its own from /sys/class/net/ens37/address) and saved in lab.json: win-target 00:0c:29:8c:4e:2e,
+ai-mw 00:0c:29:e1:95:83, siem 00:0c:29:28:b4:32, case-bot 00:0c:29:05:ab:81, kali 00:0c:29:70:fb:25.
+(192.168.50.1 / 00:50:56:c0:00:02 is the laptop's own VMware adapter - not a lab machine.)
+All five cards show "matches". Cross-check against the .vmx files (laptop side) still optional/open.
+
+### 2026-12-10 - Hosts page
+The lab's asset list: `/hosts` (hosts.js), linked from the rail on every page (no longer dimmed).
+- `/api/hosts` = `machine.details()` for every machine in lab.json, all at once (5 threads), so the
+  page and the map cards always show the same thing. "Check now" refreshes (at most once every 5 s).
+- Tiles: machines answering x/5, network cards matching x/5, card warnings (DIFFERENT CARD or
+  "seen elsewhere"), isolated now.
+- One row per machine: name/role/system, IP, answers, network card (+ MAC seen), its checks, isolation,
+  logs (minutes since the last one; "sends none" for machines that do not forward logs), last alert.
+- Click a row (or Enter) -> the same 3D machine card as on the map.
+- Read-only, like every page: deciding and isolating stay in Discord.
+
+### 2026-12-10 - assistant memory
+- ask.py now uses Ollama's `/api/chat` (a list of messages) instead of `/api/generate` (one prompt).
+  The model gets: the rules, the **last 3 questions and answers** of this chat (older answers cut to
+  500 characters), then the new question with the **current** lab facts.
+- Only questions and answers are remembered, never old lab facts. New rule 7: earlier messages explain
+  follow-ups ("and that one?") but are NOT facts; if they disagree with the current LAB FACTS, the facts
+  win. So yesterday's "all green" can never outvote today's red check.
+- Kept small on purpose: the model runs on the laptop with a small context window (num_ctx left at the
+  default, the same as the triage app, so Ollama never has to reload the model between the two).
+- Where it lives: only in the console's memory on ai-mw (no file, nothing in the browser). The session
+  cookie carries just a random chat id. Forgotten after 30 min of silence, on "New chat", on logout, or
+  when the console restarts. Max 20 chats.
+- The chat panel shows the conversation again after changing page (`/api/ask/history`), and has a
+  **New chat** button (`/api/ask/new`).
+- Tested with a fake Ollama: 2, 4, 6, then 8 messages (stays at 3 remembered pairs); two chats never mix;
+  "forget" empties it.
+- First live test: memory worked ("and event 3?" was understood as Sysmon event 3), but the model
+  refused to explain event IDs ("not in the LAB FACTS"): old rule 3 was applied to general questions too.
+  Fix: rule 1 now splits questions into (a) this lab right now -> LAB FACTS only, and (b) general
+  knowledge -> explain; plus a trusted REFERENCE list of Sysmon event IDs 1-29 in the rules, so a small
+  model cannot mix up the numbers. Rule 7 also says: correct an earlier wrong answer.

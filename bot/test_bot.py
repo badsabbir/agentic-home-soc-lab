@@ -75,6 +75,7 @@ def click(bot_module, clicker, custom_id):
     import discord
     audited = []
     client = bot_module.SocBot.__new__(bot_module.SocBot)
+    client.busy = set()            # normally set in __init__, which this shortcut skips
 
     async def fake_audit(action, alert_id, who, result, **extra):
         audited.append((action, result))

@@ -12,6 +12,12 @@ run C:/SOC/isolation.ps1 (forced command) and only from case-bot. The bot never 
 The bot only connects OUT (to Discord and to IRIS on this machine). Nothing connects in.
 Messages stay short: full logs never go through Discord's servers.
 
+Phase 7: the lab owner chats with the lab by simply writing to the bot in a PRIVATE MESSAGE
+("new chat" makes it forget). /ask in the server also works. The question goes to the SOC Console on ai-mw,
+which looks up the real data in Splunk first and lets the local AI explain it. Answers are only
+visible to the asker (ephemeral) and kept short, because they pass through Discord's servers.
+Chat is read-only: it can never isolate anything - that stays a button a person presses.
+
 Run (from ~/soc-bot, with the venv active):
     python bot.py      (settings in .env, loaded by the service file)
 """
@@ -25,6 +31,7 @@ from datetime import datetime
 
 import discord
 import httpx
+from discord import app_commands
 
 DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]          # from .env, never written in the code
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])    # the #alerts channel
@@ -50,6 +57,12 @@ ISOLATION_USER = "labadmin"
 SSH_OPTIONS = ["-i", "ssh/isolation_key", "-o", "IdentitiesOnly=yes",
                "-o", "UserKnownHostsFile=ssh/known_hosts", "-o", "StrictHostKeyChecking=yes",
                "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+
+# Phase 7 chat: the SOC Console on ai-mw answers. Empty = /ask says chat is not set up.
+CONSOLE_URL = os.environ.get("CONSOLE_URL", "")                  # https://192.168.50.20:8080
+CONSOLE_ASK_TOKEN = os.environ.get("CONSOLE_ASK_TOKEN", "")      # the same value as BOT_ASK_TOKEN there
+CONSOLE_CERT = os.environ.get("CONSOLE_CERT", "console-cert.pem")  # trust exactly the console's certificate
+DISCORD_LIMIT = 1900
 
 SEVERITY = {3: ("Low", 0x3498DB), 4: ("Medium", 0xF1C40F), 5: ("High", 0xE74C3C), 6: ("Critical", 0x8E0000)}
 
@@ -248,11 +261,118 @@ async def run_on_host(ip: str, word: str) -> str:
 
 # ---------------------------------------------------------------- the bot
 
+async def console_call(path: str, payload: dict) -> dict:
+    """Ask the SOC Console (Phase 7). HTTPS, checked against the console's own certificate."""
+    context = ssl.create_default_context(cafile=CONSOLE_CERT)
+    async with httpx.AsyncClient(verify=context, timeout=240) as client:
+        reply = await client.post(f"{CONSOLE_URL}{path}", json=payload,
+                                  headers={"Authorization": f"Bearer {CONSOLE_ASK_TOKEN}"})
+    if reply.status_code == 403:
+        raise RuntimeError("the console refused the bot (token or address not allowed)")
+    reply.raise_for_status()
+    return reply.json()
+
+
+def chat_ready() -> str:
+    """'' when chat is set up, otherwise what is missing."""
+    if not CONSOLE_URL or len(CONSOLE_ASK_TOKEN) < 32:
+        return "Chat is not set up yet: CONSOLE_URL / CONSOLE_ASK_TOKEN are missing in the bot's .env."
+    if not os.path.exists(CONSOLE_CERT):
+        return f"Chat is not set up yet: {CONSOLE_CERT} is missing on case-bot."
+    return ""
+
+
 class SocBot(discord.Client):
     def __init__(self):
-        super().__init__(intents=discord.Intents.none())   # no privileged intents: buttons need none
+        intents = discord.Intents.none()   # no privileged intents
+        # private messages TO the bot: Discord gives a bot their text without the privileged
+        # "message content" permission, so the bot still cannot read anything in the server's channels
+        intents.dm_messages = True
+        super().__init__(intents=intents)
         self.status_ids = {}
         self.busy = set()   # alert_ids currently being acted on, so fast repeat clicks do not double-run
+        self.tree = app_commands.CommandTree(self)
+        self.synced = False
+        self.add_chat_commands()
+
+    # ---- Phase 7: chat (lab owner only)
+
+    async def chat_answer(self, user, question: str) -> str:
+        """Ask the SOC Console; returns the text to show. Audited either way."""
+        who = f"{user} ({user.id})"
+        try:
+            answer = await console_call("/api/bot/ask", {"question": question, "user": str(user.id)})
+            text = answer.get("answer") or answer.get("problem") or "(no answer)"
+            result = "answered" if answer.get("answer") else f"problem: {text[:80]}"
+        except Exception as error:
+            text = f"The SOC Console did not answer: {error}"
+            result = f"failed: {str(error)[:80]}"
+        audit_line("chat", None, who, result, question=question[:200])
+        return text if len(text) <= DISCORD_LIMIT else text[:DISCORD_LIMIT] + " [...]"
+
+    async def chat_forget(self, user) -> str:
+        try:
+            await console_call("/api/bot/new", {"user": str(user.id)})
+            return "New chat: I have forgotten the earlier questions."
+        except Exception as error:
+            return f"The SOC Console did not answer: {error}"
+
+    async def on_message(self, message: discord.Message):
+        """Private messages to the bot = chat. Messages in server channels are never read."""
+        if message.guild is not None or message.author.bot:
+            return
+        who = f"{message.author} ({message.author.id})"
+        if message.author.id != OWNER_ID:
+            audit_line("chat REFUSED", None, who, "not the lab owner (private message)")
+            await message.channel.send("Only the lab owner can chat with the lab.")
+            return
+        question = (message.content or "").strip()
+        if not question:
+            return
+        missing = chat_ready()
+        if missing:
+            await message.channel.send(missing)
+            return
+        if question.lower().strip(" /!.") in ("new chat", "newchat", "reset", "forget"):
+            await message.channel.send(await self.chat_forget(message.author))
+            return
+        if len(question) > 500:
+            await message.channel.send("That question is longer than 500 characters - please shorten it.")
+            return
+        async with message.channel.typing():        # "SOC Lab Bot is typing..." while the AI works
+            text = await self.chat_answer(message.author, question)
+        await message.reply(text, mention_author=False)
+
+    # ---- /ask and /newchat in the server (answers only visible to the asker)
+
+    def add_chat_commands(self):
+        @self.tree.command(name="ask", description="Ask the lab a question (read-only; only you see the answer)")
+        @app_commands.describe(question="e.g. What happened on win-target in the last hour?")
+        async def ask_command(interaction: discord.Interaction, question: app_commands.Range[str, 1, 500]):
+            who = f"{interaction.user} ({interaction.user.id})"
+            if interaction.user.id != OWNER_ID:
+                audit_line("chat REFUSED", None, who, "not the lab owner")
+                await interaction.response.send_message("Only the lab owner can chat with the lab.", ephemeral=True)
+                return
+            missing = chat_ready()
+            if missing:
+                await interaction.response.send_message(missing, ephemeral=True)
+                return
+            # the local AI can take a minute: tell Discord "thinking..." now (it allows 3 s), answer later
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            text = await self.chat_answer(interaction.user, question)
+            await interaction.followup.send(f"> {question[:200]}\n{text}"[:2000], ephemeral=True)
+
+        @self.tree.command(name="newchat", description="Make the lab assistant forget this chat")
+        async def newchat_command(interaction: discord.Interaction):
+            if interaction.user.id != OWNER_ID:
+                await interaction.response.send_message("Only the lab owner can chat with the lab.", ephemeral=True)
+                return
+            missing = chat_ready()
+            if missing:
+                await interaction.response.send_message(missing, ephemeral=True)
+                return
+            await interaction.response.send_message(await self.chat_forget(interaction.user), ephemeral=True)
 
     async def setup_hook(self):
         self.status_ids = await alert_status_ids()
@@ -260,6 +380,16 @@ class SocBot(discord.Client):
 
     async def on_ready(self):
         log(f"connected to Discord as {self.user}")
+        if not self.synced:      # register /ask and /newchat on our server (instant, unlike global commands)
+            self.synced = True
+            try:
+                channel = self.get_channel(CHANNEL_ID) or await self.fetch_channel(CHANNEL_ID)
+                guild = discord.Object(id=channel.guild.id)
+                self.tree.copy_global_to(guild=guild)
+                names = [c.name for c in await self.tree.sync(guild=guild)]
+                log(f"slash commands ready: {', '.join('/' + n for n in names)}")
+            except Exception as error:
+                log(f"slash commands NOT registered: {error}")
 
     # ---- new alerts from IRIS -> Discord
 
