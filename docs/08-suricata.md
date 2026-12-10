@@ -209,3 +209,28 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
   index=suricata event_type=alert src_ip=192.168.50.20 dest_ip=192.168.50.50
   | stats count, max(_time) as last by alert.signature_id, alert.signature
   ```
+
+## Side quest: siem's disk (2026-12-10/11, after Phase 8)
+- 30 GB disk, no spare space in the partition table (no LVM reserve to grow into). At 23:46: **5.9 GB free**
+  (6.8 GB on 2026-12-08) - Splunk stops indexing below `minFreeSpace = 5000` MB.
+- Quick win: removed 8 disabled snap revisions + `apt clean` -> **7.9 GB free**.
+- Real data is tiny (sysmon 28 MB, wineventlog 16 MB, suricata smaller still). The grower was
+  **/opt/splunk/var/log/spotlight/**: Splunk 10's "Spotlight" OTel collector writes package metrics into
+  spotlight_metrics.json, rotates it at 500 MB and keeps the old ones (1.1 GB by 00:03, 114 MB in 3 hours
+  on a busy evening). Checked in server.conf.spec before changing anything.
+- Fix: `configs/siem/server-spotlight.conf` -> `[teleport_supervisor] enable_splunk_spotlight = false`
+  appended to /opt/splunk/etc/system/local/server.conf.
+- Result (00:06-00:09): btool shows `enable_splunk_spotlight = false`; after `splunk restart`,
+  spotlight_metrics.json stayed at 121,634,354 bytes over 60 s (nothing writes it any more); splunkd and
+  its helpers running. The two rotated 500 MB files deleted (with `sudo sh -c '...'`: the folder is private
+  to the splunk user, so a plain `sudo rm ...*` cannot expand the `*` - same trap as with du).
+  **Free space: 5.9 GB -> 8.8 GB.** The 121 MB current file stays (frozen, harmless).
+- Still to do: realistic size limits per index (Phase 2 set 20 GB each on a 30 GB disk), check that free
+  space stays stable over the next days, and maybe switch siem to text mode (no desktop: saves RAM + disk).
+- Index limits (00:11): in `/opt/splunk/etc/apps/search/local/indexes.conf` (backup `.bak-2026-12-11`):
+  sysmon 1500 MB, wineventlog 500 MB, suricata 1000 MB (was 20480 MB each), all kept 180 days (was ~6
+  years). Changed per section with sed, checked with btool before the restart. Record:
+  `configs/siem/indexes-limits.conf`.
+- After the restart (00:12): last 3 min, suricata from ai-mw 94 events, sysmon from win-target 45 -
+  both forwarders still deliver with the new limits. siem disk side quest done (5.9 -> 8.8 GB free,
+  the Spotlight grower off, index limits in place).

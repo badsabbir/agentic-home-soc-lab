@@ -1,0 +1,63 @@
+# Coverage map: which attacks does the lab catch? (Phase 5)
+
+Started 2026-12-11. One row per MITRE ATT&CK technique: attack win-target with it, then write down what
+the lab saw. The point is not a perfect score - it is an honest list of what the SOC catches, what it only
+records, and what it misses, so the gaps become the next detections.
+
+**Legend**
+- ✅ **caught** - an alert fired and reached Discord
+- 🟡 **seen, no alert** - the logs in Splunk show it, but nothing raised an alarm
+- ❌ **missed** - not even in the logs (a blind spot)
+- ⏳ not tested yet
+
+**How every test runs (same each time)**
+1. Snapshot of win-target first (VMware), so any test can be undone completely.
+2. Run the Atomic Red Team test on win-target over SSH as labadmin: `Invoke-AtomicTest <ID> -TestNumbers <n>`.
+   Pick the test number with `Invoke-AtomicTest <ID> -ShowDetailsBrief` (numbers depend on the installed version).
+3. Within 10-15 minutes: did a Discord card arrive? Search Splunk for the expected events.
+4. Clean up: `Invoke-AtomicTest <ID> -TestNumbers <n> -Cleanup`.
+5. Write the result in `tests/<ID>-<n>-<name>.md` (same layout as T1033-1) and update this table.
+6. **Subtract the test tool's fingerprints:** Invoke-AtomicTest runs `whoami` on every call (seen
+   2026-12-11), and our own manual checks count too. An alert that only fires because of those is NOT a catch.
+
+## Already tested
+| Technique | Tactic | How it was tested | Seen in | Alert | Result |
+| --- | --- | --- | --- | --- | --- |
+| T1033 System Owner/User Discovery | Discovery | Atomic T1033-1 (2026-11-23) | Sysmon 1 | T1033 Account discovery burst | ✅ |
+| T1059.001 PowerShell (encoded) | Execution | Atomic T1059.001-17 | Sysmon 1 | T1059.001 Encoded PowerShell | ✅ |
+| T1087/T1057/T1135/T1016 discovery via PowerShell | Discovery | Caldera "Discovery" operation (2026-12-03) | Sysmon 1 | T1087 PowerShell discovery burst | ✅ (the tool-based alert MISSED it first - the reason this alert exists) |
+| T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ |
+| T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ |
+| T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 | - | - | ❌ the Sysmon Balanced config does not record WMIC.exe |
+
+## To test (in this order: harmless first, the ones that change Windows settings last)
+| # | Technique | Tactic | Why an L1 analyst meets it | Should be seen in | Alert today? | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8 |
+| 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | maybe (bursts) | ⏳ |
+| 3 | T1047 Windows Management Instrumentation | Execution | runs programs without a visible window | Sysmon 1 (gap above), WMI events | no | ⏳ |
+| 4 | T1059.003 Windows Command Shell | Execution | most attacks touch cmd.exe | Sysmon 1 | no | ⏳ |
+| 5 | T1053.005 Scheduled Task | Persistence / Execution | the classic way to survive a reboot | Sysmon 1 (schtasks.exe), Security 4698 if audited | no | ⏳ |
+| 6 | T1547.001 Registry Run Keys | Persistence | start at every login | Sysmon 13 | no | ⏳ |
+| 7 | T1136.001 Create Local Account | Persistence | a new hidden admin | Security 4720, Sysmon 1 | no | ⏳ |
+| 8 | T1105 Ingress Tool Transfer (certutil / PowerShell download) | Command and Control | how attackers bring their tools | Sysmon 1 + 3 | no | ⏳ |
+| 9 | T1218.011 Rundll32 | Defense Evasion | a Windows program abused to run code | Sysmon 1 / 7 | no | ⏳ |
+| 10 | T1070.001 Clear Windows Event Logs | Defense Evasion | hiding tracks - always serious | Security 1102, System 104 | no | ⏳ |
+| 11 | T1562.001 Disable or Modify Tools (Defender) | Defense Evasion | switching off the antivirus | Sysmon 1 / 13; Defender's own log is NOT collected yet | no | ⏳ |
+| 12 | T1003.001 LSASS Memory (credential dump) | Credential Access | stealing passwords from memory | Sysmon 10 (access to lsass.exe) | no | ⏳ |
+| 13 | T1110.001 Password Guessing from kali | Credential Access | daily L1 alert: many failed logins | Security 4625, Suricata | no | ⏳ |
+| 14 | T1490 Inhibit System Recovery (`vssadmin delete shadows`) | Impact | a ransomware warning sign | Sysmon 1 | no | ⏳ |
+
+## Before the first test
+- [ ] win-target snapshot `before-coverage-tests` (needed before tests 5-14, which change Windows settings)
+- [x] Atomic Red Team installed: `C:\AtomicRedTeam\invoke-atomicredteam\Invoke-AtomicRedTeam.psd1` and
+      `C:\AtomicRedTeam\atomics` exist. It is not in PSModulePath (loaded by the profile), so over SSH
+      import it by path each session.
+- [x] Audit settings - checked from what REALLY arrives in Splunk (`index=wineventlog earliest=-7d | stats
+      count by source, EventCode`), because `auditpol /get` fails over SSH with 0x522 "privilege not held"
+      even in an elevated session (High Mandatory Level). Arriving in 7 days:
+      - PowerShell/Operational **4104 script block logging: 5,125** - PowerShell content IS recorded
+      - Security 4624 logon 791, 4672 special privileges 759, 5379, 4648 explicit-credential logon 237,
+        4634 logoff 198, **4798 / 4799 group membership enumerated** (173 / 95) -> "User/Security Group
+        Management" auditing is on, so 4720 (account created) should appear too
+      - 4698 (scheduled task created) not seen yet: needs "Other Object Access Events" - test 5 will tell

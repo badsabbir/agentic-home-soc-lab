@@ -21,7 +21,10 @@ Think of a shop with security cameras:
 ```mermaid
 flowchart LR
     A[Practice attacks] --> B[Windows computer<br/>with Sysmon]
+    A --> N[Network traffic<br/>watched by Suricata]
     B --> C[Splunk<br/>collects and searches logs]
+    N --> C
+    C --> S[SOC Console<br/>dashboard + chat]
     C -->|alarm| D[Small app<br/>adds context]
     D <--> E[Local AI<br/>writes the report]
     D --> F[DFIR-IRIS<br/>incident logbook]
@@ -36,15 +39,15 @@ flowchart LR
 ## What is finished
 
 - [x] **Phase 1:** five virtual computers on their own private network
-- [ ] **Phase 2:** collecting logs (in progress)
+- [x] **Phase 2:** collecting logs
   - [x] Splunk installed and licensed
   - [x] Sysmon recording activity on the Windows computer
   - [x] Logs sent to Splunk automatically
-  - [ ] Suricata watching network traffic
-- [ ] **Phase 3:** the local AI that writes reports (in progress)
+  - [x] Suricata watching network traffic (done in Phase 8)
+- [x] **Phase 3:** the local AI that writes reports
   - [x] Local AI installed (Ollama, model Llama 3.1 8B), reachable only from inside its own virtual computer
   - [x] Tested: wrong from memory, correct when given the facts, says "Not in the facts" when it doesn't know
-  - [ ] Playbooks the AI reads for each alert (T1033 and T1059.001 done)
+  - [x] Playbooks the AI reads for each alert: T1033, T1059.001, T1087, T1036.005 and Suricata network alerts
   - [x] Small app that receives Splunk alerts and asks the AI for a report
   - [x] Runs as a service: starts by itself, and a small database (SQLite) makes sure no alert is lost when it restarts
   - [x] **Live test passed (27 Nov 2026):** attack at 13:10, Splunk alert at 13:20, AI report at 13:23, with nobody touching anything
@@ -54,8 +57,18 @@ flowchart LR
   - [x] Discord bot posts each new alert with **Isolate** and **Dismiss** buttons; permission levels (owner, responder, analyst), "are you sure?" confirmations that expire after 60 seconds, and every action recorded in a `#soc-audit` channel and an audit file
   - [x] 34 automated tests check the safety promises in under a second, and a mock mode runs the app without the AI
   - [x] **Isolate** really cuts the computer off the network (except from Splunk), and **Release** undoes it; both checked on the computer itself
-- [ ] **Phase 5:** practice attacks and checking which ones the alarms miss
-- [ ] **Phase 6:** a custom SOC dashboard in Splunk
+- [ ] **Phase 5:** practice attacks and checking which ones the alarms miss (in progress, see docs/05-purple-team-caldera.md)
+  - [x] Atomic Red Team tests T1033 and T1059.001, results in `tests/`
+  - [x] Caldera "Discovery" attack: the tool-based alarm MISSED it, so a new behaviour-based alarm (T1087 PowerShell discovery burst) was built and caught it; a fake `splunkd.exe` in the wrong folder led to the T1036.005 masquerading alarm
+  - [x] Full chain end to end (7 Dec 2026): attack -> Splunk -> AI -> IRIS -> Discord -> Isolate -> Release, with two bugs found and fixed on the way
+  - [x] Network scan from kali caught by Suricata and triaged automatically (10 Dec 2026)
+  - [ ] A planned list of MITRE ATT&CK techniques, each tested and marked caught / missed (the coverage map)
+- [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
+  - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
+  - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
+  - [x] Alerts with the AI verdict and the decision taken in Discord, Cases from IRIS, Hosts, IP lookup, Hunt (Sysmon, Windows logs and Suricata)
+  - [x] A floating AI assistant with short memory, read-only
+  - Still planned from the original list below: live logs, detection health and time to detect, AI quality, MITRE coverage
   - Alerts per day by severity, top alerts, and which detections are too noisy
   - Time to detect: from the attack to the alert
   - AI decisions (Close, Escalate, Need more data) and how often the code safety rules had to overrule the AI
@@ -162,12 +175,15 @@ Plan: finish Phases 4 and 5 first, then Active Directory, then hardware only if 
 | Folder | What is inside |
 | --- | --- |
 | `docs/` | The build guides, one per step |
-| `configs/` | The exact settings files the lab uses (Sysmon rules, forwarder settings) |
-| `detections/` | The alarm rules for Splunk, one per attack technique (coming soon) |
-| `playbooks/` | Short instructions the AI reads when it writes a report (coming soon) |
-| `middleware/` | The small app between Splunk and the AI (coming soon) |
-| `bot/` | The Discord bot (coming soon) |
-| `tests/` | Results of the practice attacks: was each one caught? (coming soon) |
+| `configs/` | The exact settings files the lab uses (Sysmon, forwarders, Suricata, Splunk on siem, firewall helpers) |
+| `detections/` | The alarm rules for Splunk, one per attack technique |
+| `playbooks/` | Short instructions the AI reads when it writes a report |
+| `middleware/` | The small app between Splunk and the AI (the "triage app") |
+| `bot/` | The Discord bot |
+| `console/` | The SOC Console web app (dashboard, Hosts, Hunt, Admin, AI assistant) |
+| `scripts/` | Start and stop the whole lab with one double-click, with checks |
+| `splunk-app/` | The first dashboard attempt inside Splunk (kept for reference) |
+| `tests/` | Results of the practice attacks: was each one caught? (growing) |
 | `screenshots/` | Pictures of the lab working |
 
 ---
