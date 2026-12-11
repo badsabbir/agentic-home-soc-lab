@@ -18,7 +18,7 @@ records, and what it misses, so the gaps become the next detections.
 4. Clean up: `Invoke-AtomicTest <ID> -TestNumbers <n> -Cleanup`.
 5. Write the result in `tests/<ID>-<n>-<name>.md` (same layout as T1033-1) and update this table.
 6. **Subtract the test tool's fingerprints:** Invoke-AtomicTest runs `whoami` on every call (seen
-   2026-12-11), and our own manual checks count too. An alert that only fires because of those is NOT a catch.
+   2026-12-11, confirmed with a `-ShowDetailsBrief` call that ran no test: exactly one new whoami), and our own manual checks count too. An alert that only fires because of those is NOT a catch.
 
 ## Already tested
 | Technique | Tactic | How it was tested | Seen in | Alert | Result |
@@ -28,13 +28,14 @@ records, and what it misses, so the gaps become the next detections.
 | T1087/T1057/T1135/T1016 discovery via PowerShell | Discovery | Caldera "Discovery" operation (2026-12-03) | Sysmon 1 | T1087 PowerShell discovery burst | ✅ (the tool-based alert MISSED it first - the reason this alert exists) |
 | T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ |
 | T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ |
-| T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 | - | - | ❌ the Sysmon Balanced config does not record WMIC.exe |
+| T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 (2026-11-23) | - | - | ❌ then; **re-checked 2026-12-11 with T1082-27: WMIC.exe IS recorded now** (10 events, tag T1047). The November miss is unexplained (forwarder problem?) |
+| T1082-27 System Information Discovery with WMIC (Aurora Stealer pattern) | Discovery | Atomic T1082-27 (2026-12-11) | Sysmon 1 (WMIC.exe x10) | - | 🟡 seen, no alert. See T1082-27 |
 
 ## To test (in this order: harmless first, the ones that change Windows settings last)
 | # | Technique | Tactic | Why an L1 analyst meets it | Should be seen in | Alert today? | Result |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8 |
-| 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | maybe (bursts) | ⏳ |
+| 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | no (T1087 burst = PowerShell only) | 🟡 seen, no alert (2026-12-11, both alerts 0 results at 00:50). See T1082-1 |
 | 3 | T1047 Windows Management Instrumentation | Execution | runs programs without a visible window | Sysmon 1 (gap above), WMI events | no | ⏳ |
 | 4 | T1059.003 Windows Command Shell | Execution | most attacks touch cmd.exe | Sysmon 1 | no | ⏳ |
 | 5 | T1053.005 Scheduled Task | Persistence / Execution | the classic way to survive a reboot | Sysmon 1 (schtasks.exe), Security 4698 if audited | no | ⏳ |
@@ -61,3 +62,10 @@ records, and what it misses, so the gaps become the next detections.
         4634 logoff 198, **4798 / 4799 group membership enumerated** (173 / 95) -> "User/Security Group
         Management" auditing is on, so 4720 (account created) should appear too
       - 4698 (scheduled task created) not seen yet: needs "Other Object Access Events" - test 5 will tell
+
+## Gaps found so far -> next detection work
+1. **Discovery from cmd.exe** (T1087.001-8, T1082-1): `net user`, `net localgroup`, `cmdkey /list`, `systeminfo`,
+   VM-check `reg query` raise nothing on their own. Plan: one "kinds of discovery" alert across cmd.exe AND
+   PowerShell (users, groups, saved credentials, logged-on users, system info), firing on 2+ kinds in 10 min.
+2. ~~**WMIC invisible** (T1033-1, Nov)~~ - re-checked with T1082-27: WMIC.exe is recorded now. Include WMIC in gap 1's alert.
+3. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.

@@ -118,7 +118,8 @@ The dashboard answers "what is happening" (Overview), "is this IP bad" (IP looku
 - siem and Kali both boot to a desktop they do not need. Switching them to `multi-user.target`
   (text-only) frees RAM; the laptop runs near 98% with all 5 VMs up.
 - win-target's OpenSSH 9.5 raises a post-quantum warning. Update when convenient.
-- Before recording any demo: remove the `badsa` Microsoft account from win-target (real name).
+- Before recording any demo: remove the `badsa` Microsoft account from win-target (real name), and change
+  Windows' Registered Owner (shows `<my personal email>` in `systeminfo`, found 2026-12-11).
 
 - SOC Console: the 5-wrong-passwords lockout is counted in memory only, so restarting the service
   resets the counter. Fine for a lab; note it as a known limit.
