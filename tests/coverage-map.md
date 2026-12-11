@@ -29,13 +29,13 @@ records, and what it misses, so the gaps become the next detections.
 | T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ |
 | T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ |
 | T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 (2026-11-23) | - | - | ❌ then; **re-checked 2026-12-11 with T1082-27: WMIC.exe IS recorded now** (10 events, tag T1047). The November miss is unexplained (forwarder problem?) |
-| T1082-27 System Information Discovery with WMIC (Aurora Stealer pattern) | Discovery | Atomic T1082-27 (2026-12-11) | Sysmon 1 (WMIC.exe x10) | - | 🟡 seen, no alert. See T1082-27 |
+| T1082-27 System Information Discovery with WMIC (Aurora Stealer pattern) | Discovery | Atomic T1082-27 (2026-12-11) | Sysmon 1 (WMIC.exe x10) | - | 🟡 seen, no alert. See T1082-27. **Alert added 2026-12-11 (T1087 v2): 13 commands in 10 min -> fires on the recorded data. Live re-test pending** |
 
 ## To test (in this order: harmless first, the ones that change Windows settings last)
 | # | Technique | Tactic | Why an L1 analyst meets it | Should be seen in | Alert today? | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8 |
-| 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | no (T1087 burst = PowerShell only) | 🟡 seen, no alert (2026-12-11, both alerts 0 results at 00:50). See T1082-1 |
+| 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8. **Alert added 2026-12-11 (T1087 v2): 13 commands in 10 min -> fires on the recorded data. Live re-test (Discord card) pending.** |
+| 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | no (T1087 burst = PowerShell only) | 🟡 seen, no alert (2026-12-11, both alerts 0 results at 00:50). See T1082-1. Still 🟡 with T1087 v2 on purpose: 1 kind + 7 commands (one `systeminfo` is normal admin work) |
 | 3 | T1047 Windows Management Instrumentation | Execution | runs programs without a visible window | Sysmon 1 (gap above), WMI events | no | ⏳ |
 | 4 | T1059.003 Windows Command Shell | Execution | most attacks touch cmd.exe | Sysmon 1 | no | ⏳ |
 | 5 | T1053.005 Scheduled Task | Persistence / Execution | the classic way to survive a reboot | Sysmon 1 (schtasks.exe), Security 4698 if audited | no | ⏳ |
@@ -64,8 +64,12 @@ records, and what it misses, so the gaps become the next detections.
       - 4698 (scheduled task created) not seen yet: needs "Other Object Access Events" - test 5 will tell
 
 ## Gaps found so far -> next detection work
-1. **Discovery from cmd.exe** (T1087.001-8, T1082-1): `net user`, `net localgroup`, `cmdkey /list`, `systeminfo`,
+1. ~~**Discovery from cmd.exe**~~ **Done 2026-12-11: T1087 v2** (PowerShell + cmd + WMIC + built-in tools, fires on 2+ kinds OR 10+ commands in 10 min; see `detections/T1087-powershell-discovery-burst.md`). Live re-test still to do. Original note - (T1087.001-8, T1082-1): `net user`, `net localgroup`, `cmdkey /list`, `systeminfo`,
    VM-check `reg query` raise nothing on their own. Plan: one "kinds of discovery" alert across cmd.exe AND
    PowerShell (users, groups, saved credentials, logged-on users, system info), firing on 2+ kinds in 10 min.
 2. ~~**WMIC invisible** (T1033-1, Nov)~~ - re-checked with T1082-27: WMIC.exe is recorded now. Include WMIC in gap 1's alert.
-3. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
+3. **Known false positive (accepted):** forwarder troubleshooting over SSH (2026-12-08 20:30, `hostname` +
+   `Get-Service SplunkForwarder` from sshd.exe) trips T1087 v2. Not excluded: attackers use SSH too.
+4. **siem disk before the next test night:** 8.8 GB free, only ~3.8 GB above the 5 GB where Splunk stops
+   indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
+5. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.

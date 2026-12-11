@@ -209,6 +209,11 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
   index=suricata event_type=alert src_ip=192.168.50.20 dest_ip=192.168.50.50
   | stats count, max(_time) as last by alert.signature_id, alert.signature
   ```
+- **Re-check 2026-12-11 01:14-01:27:** rule 2003068 over the last 24 h: still **2** alerts (23:17:55 and
+  23:22:25, both 192.168.50.20 -> 192.168.50.50 port 22), nothing since - about 2 hours of console checks
+  every ~30 s without a new alert. suricata.log: last rule load 2026-12-10 23:34:43 by the running process
+  (pid 13922), "2 rule files processed, 53722 rules successfully loaded, 0 rules failed" - after the last
+  alert. **Closed: false positive, fixed by sid 9000001.**
 
 ## Side quest: siem's disk (2026-12-10/11, after Phase 8)
 - 30 GB disk, no spare space in the partition table (no LVM reserve to grow into). At 23:46: **5.9 GB free**
@@ -234,3 +239,6 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
 - After the restart (00:12): last 3 min, suricata from ai-mw 94 events, sysmon from win-target 45 -
   both forwarders still deliver with the new limits. siem disk side quest done (5.9 -> 8.8 GB free,
   the Spotlight grower off, index limits in place).
+- **Stability check 2026-12-11 01:10:** `ssh siem df -h /` -> 30 G, 20 G used, **8.8 G free (69 %)**, the same
+  as at 00:09: the Spotlight fix holds. Headroom before Splunk stops indexing (5 GB) is still only ~3.8 GB,
+  so keep checking before heavy test nights; a bigger virtual disk remains the long-term fix.
