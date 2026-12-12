@@ -30,7 +30,17 @@
    "comment": "T1033 Account discovery burst. Atomic T1033-1 (2026-11-23).",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "System Owner/User Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1087.001",
@@ -39,7 +49,17 @@
    "comment": "T1087 discovery burst v3 (users/groups/credentials kinds). Live: Atomic T1087.001-8, card #24 (2026-12-12).",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Account Discovery: Local Account"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1069.001",
@@ -48,7 +68,17 @@
    "comment": "Part of T1087 discovery burst ('groups' kind, net localgroup). Live card #24; Caldera Discovery step 2026-12-12.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Permission Groups Discovery: Local Groups"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1057",
@@ -57,7 +87,17 @@
    "comment": "Part of T1087 discovery burst ('processes'). Caldera Discovery, card #27 (2026-12-12).",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Process Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1135",
@@ -66,7 +106,17 @@
    "comment": "Part of T1087 discovery burst ('shares'). Caldera Discovery, card #27.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Network Share Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1016",
@@ -75,7 +125,17 @@
    "comment": "Part of T1087 discovery burst ('system-network'). Caldera Discovery, card #27.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "System Network Configuration Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1518.001",
@@ -84,7 +144,17 @@
    "comment": "Part of T1087 discovery burst ('security-tools', added 2026-12-11). Caldera antivirus check, card #27.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Software Discovery: Security Software Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1046",
@@ -93,7 +163,17 @@
    "comment": "Suricata network alert. nmap from kali (2026-12-10).",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Network Service Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1059.001",
@@ -102,7 +182,17 @@
    "comment": "T1059.001 Encoded PowerShell. Atomic T1059.001-17.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "execution"
+   "tactic": "execution",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Command and Scripting Interpreter: PowerShell"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1036.005",
@@ -111,7 +201,17 @@
    "comment": "T1036.005 Masquerading (fake splunkd.exe in C:\\CalderaAgent). Caldera agent / Demo button, cards #25 #28.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "defense-evasion"
+   "tactic": "defense-evasion",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Masquerading: Match Legitimate Name or Location"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1071.001",
@@ -120,7 +220,17 @@
    "comment": "Suricata network alert v2: ET MALWARE Golang/Sandcat (Caldera agent -> kali:8888). Cards #26 #29 (2026-12-12).",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "command-and-control"
+   "tactic": "command-and-control",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Application Layer Protocol: Web Protocols"
+    },
+    {
+     "name": "status",
+     "value": "caught"
+    }
+   ]
   },
   {
    "techniqueID": "T1082",
@@ -129,7 +239,17 @@
    "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "System Information Discovery"
+    },
+    {
+     "name": "status",
+     "value": "seen"
+    }
+   ]
   },
   {
    "techniqueID": "T1047",
@@ -138,7 +258,17 @@
    "comment": "WMIC.exe recorded by Sysmon (re-checked 2026-12-11, T1082-27). No alarm of its own.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "execution"
+   "tactic": "execution",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Windows Management Instrumentation"
+    },
+    {
+     "name": "status",
+     "value": "seen"
+    }
+   ]
   },
   {
    "techniqueID": "T1018",
@@ -147,7 +277,17 @@
    "comment": "Caldera Discovery tried it (2026-12-12) and it FAILED: no domain controller yet. Re-test after the Active Directory phase.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "discovery"
+   "tactic": "discovery",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Remote System Discovery"
+    },
+    {
+     "name": "status",
+     "value": "could not run"
+    }
+   ]
   },
   {
    "techniqueID": "T1059.003",
@@ -156,7 +296,17 @@
    "comment": "Not tested yet (cmd.exe) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "execution"
+   "tactic": "execution",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Command and Scripting Interpreter: Windows Command Shell"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1053.005",
@@ -164,7 +314,21 @@
    "score": 0,
    "comment": "Not tested yet (scheduled task) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
-   "showSubtechniques": true
+   "showSubtechniques": true,
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Scheduled Task/Job: Scheduled Task"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    },
+    {
+     "name": "column",
+     "value": "persistence"
+    }
+   ]
   },
   {
    "techniqueID": "T1547.001",
@@ -172,7 +336,21 @@
    "score": 0,
    "comment": "Not tested yet (Run keys) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
-   "showSubtechniques": true
+   "showSubtechniques": true,
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    },
+    {
+     "name": "column",
+     "value": "persistence"
+    }
+   ]
   },
   {
    "techniqueID": "T1136.001",
@@ -181,7 +359,17 @@
    "comment": "Not tested yet (new local account) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "persistence"
+   "tactic": "persistence",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Create Account: Local Account"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1105",
@@ -190,7 +378,17 @@
    "comment": "Not tested yet (tool download) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "command-and-control"
+   "tactic": "command-and-control",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Ingress Tool Transfer"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1218.011",
@@ -199,7 +397,17 @@
    "comment": "Not tested yet (rundll32) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "defense-evasion"
+   "tactic": "defense-evasion",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "System Binary Proxy Execution: Rundll32"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1070.001",
@@ -208,7 +416,17 @@
    "comment": "Not tested yet (clear event logs) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "defense-evasion"
+   "tactic": "defense-evasion",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Indicator Removal: Clear Windows Event Logs"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1562.001",
@@ -217,7 +435,17 @@
    "comment": "Not tested yet (disable Defender (Defender log not collected yet)) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "defense-evasion"
+   "tactic": "defense-evasion",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Impair Defenses: Disable or Modify Tools"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1003.001",
@@ -226,7 +454,17 @@
    "comment": "Not tested yet (LSASS dump) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "credential-access"
+   "tactic": "credential-access",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "OS Credential Dumping: LSASS Memory"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1110.001",
@@ -235,7 +473,17 @@
    "comment": "Not tested yet (password guessing from kali) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": true,
-   "tactic": "credential-access"
+   "tactic": "credential-access",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Brute Force: Password Guessing"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   },
   {
    "techniqueID": "T1490",
@@ -244,7 +492,17 @@
    "comment": "Not tested yet (vssadmin delete shadows) - in tests/coverage-map.md 'To test'.",
    "enabled": true,
    "showSubtechniques": false,
-   "tactic": "impact"
+   "tactic": "impact",
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Inhibit System Recovery"
+    },
+    {
+     "name": "status",
+     "value": "not tested"
+    }
+   ]
   }
  ],
  "gradient": {

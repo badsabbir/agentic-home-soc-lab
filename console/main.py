@@ -28,6 +28,7 @@ from machine import all_hosts, details as machine_details
 from chatlookup import lookup as chat_lookup
 import admin
 import demo
+import mitre
 import ask as ask_module
 from status import SPLUNK_FINGERPRINT
 
@@ -115,6 +116,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -282,6 +284,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -383,6 +386,7 @@ IP_PAGE = """<div class="shell">
   <a class="on" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -484,6 +488,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -612,6 +617,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -705,6 +711,7 @@ HOSTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -792,6 +799,96 @@ HOSTS_PAGE = """<div class="shell">
 <script src="/static/bubble.js"></script>
 <script src="/static/demo.js"></script>"""
 
+MITRE_PAGE = """<div class="shell">
+<nav class="rail">
+  <div class="logo">S</div>
+  <a class="" href="/" title="Overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="" href="/alerts" title="Alerts"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r=".6"/></svg></a>
+  <a class="" href="/cases" title="Cases"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></a>
+  <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
+  <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
+  <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="on" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
+  <div class="spacer"></div>
+  <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
+</nav>
+<div>
+  <div class="topbar">
+    <span class="chip">Framework: <b>MITRE ATT&amp;CK Enterprise</b></span>
+    <span class="chip">Source: <b>tests/attack-navigator-layer.json</b></span>
+    <span class="chip">This page: <b>read-only</b></span>
+    <span class="grow"></span>
+    <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7e9a96" stroke-width="2">
+        <circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      <input type="text" name="keyword" placeholder="Search the logs (e.g. powershell)" maxlength="80"
+             autocomplete="off" aria-label="Search the logs">
+    </form>
+    <span id="overall">checking...</span>
+    <span id="checked-at"></span>
+    <button class="iconbtn" id="check-now" type="button">Check now</button>
+    <div class="usermenu">
+      <button class="avatar" type="button" id="user-btn" aria-haspopup="true" aria-expanded="false"
+              title="Menu">S</button>
+      <div class="usermenu-list" id="user-menu" hidden>
+        <div class="um-head">Signed in as <b>sabbir</b></div>
+        <a href="/admin">Admin panel<span>asks for your password</span></a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </div>
+    </div>
+  </div>
+  <ul id="checks"></ul>
+  <div class="alertwrap">
+    <div id="mx-problem" class="problems" style="display:none"></div>
+    <section class="tiles alert-tiles" id="mx-tiles"></section>
+    <section class="card">
+      <h2>Detection coverage <span class="note" id="mx-note"></span></h2>
+      <div class="mx-wrap"><div class="mx-matrix" id="mx-matrix"></div></div>
+      <p class="later">Columns are the attacker's goals (tactics), left to right in the order of an attack.
+        Each box is one technique. Click a box to see how it was tested and which alarm caught it.
+        Grey columns are goals the lab has not tested at all yet.</p>
+    </section>
+    <section class="card mx-detail mx-hint" id="mx-detail">Click a technique to see its details.</section>
+  </div>
+
+</div>
+</div>
+<div class="bot" id="bot">
+  <section class="bot-panel" id="bot-panel" hidden>
+    <header class="bot-head">
+      <strong>Ask the AI</strong>
+      <span class="muted">llama3.1 on ai-mw &middot; nothing leaves the lab</span>
+      <button class="iconbtn" id="bot-new" type="button" title="Forget this chat">New chat</button>
+      <button class="iconbtn" id="bot-close" type="button">Close</button>
+    </header>
+    <div class="bot-log" id="bot-log"></div>
+    <form class="bot-form" id="bot-form">
+      <input type="text" id="bot-input" placeholder="Is anything wrong right now?" autocomplete="off">
+      <button type="submit" id="bot-send">Ask</button>
+    </form>
+  </section>
+  <button class="bot-button" id="bot-button" type="button" title="Ask the AI">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <ellipse class="m-ring" cx="60" cy="103" rx="29" ry="6"/>
+      <g class="m-body">
+        <path class="m-fin" d="M31 33 l5 -19 7 2 -4 20 z"/>
+        <path class="m-fin" d="M89 33 l-5 -19 -7 2 4 20 z"/>
+        <ellipse class="m-arm" cx="21" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-arm" cx="99" cy="68" rx="10" ry="6.5"/>
+        <ellipse class="m-shell" cx="60" cy="58" rx="33" ry="31"/>
+        <ellipse class="m-visor" cx="60" cy="52" rx="26" ry="19"/>
+        <path class="m-eye" d="M47 55 q6 -9 12 0"/>
+        <path class="m-eye" d="M61 55 q6 -9 12 0"/>
+        <path class="m-chin" d="M46 76 q14 16 28 0 z"/>
+      </g>
+    </svg>
+  </button>
+</div>
+<script src="/static/mitre.js"></script>
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
+
 ADMIN_PAGE = """<div class="shell">
 <nav class="rail">
   <div class="logo">S</div>
@@ -801,6 +898,7 @@ ADMIN_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
@@ -1126,6 +1224,20 @@ def hosts_page(request: Request):
     return page("SOC Console - Hosts", HOSTS_PAGE, with_status=True)
 
 
+@app.get("/mitre")
+def mitre_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - MITRE ATT&CK", MITRE_PAGE, with_status=True)
+
+
+@app.get("/api/mitre")
+def api_mitre(request: Request):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return mitre.load()
+
+
 @app.get("/api/hosts")
 def api_hosts(request: Request, refresh: bool = False):
     if not logged_in(request):
@@ -1399,6 +1511,7 @@ STATIC_FILES = {"status.js": "application/javascript",
                 "admin.js": "application/javascript",
                 "usermenu.js": "application/javascript",
                 "demo.js": "application/javascript",
+                "mitre.js": "application/javascript",
                 "console.css": "text/css"}
 
 
