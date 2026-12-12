@@ -658,3 +658,53 @@ Sabbir asked for an admin panel: change the console password, login info, "and s
   "Log out" button in the top bar was removed (it lives in the menu now). usermenu.js, loaded on every
   page with the status bar. Closes on a click elsewhere or Esc. Tested: opens, closes, Admin panel ->
   password box, Log out -> login page.
+
+## PLANNED (not built yet) - the Demo button: launch a simulated attack from the console
+Idea (Sabbir, 2026-12-12): one more button in the side menu (next to Hunt, Alerts ...) called **Demo**.
+It opens a 3D card (same style as the machine cards) with options; the first one is **"Deploy Caldera
+agent + start attack"**. Click it, and the whole chain plays out live for a demo:
+attack -> Sysmon/Suricata -> Splunk alarm -> AI -> IRIS case -> Discord card.
+**Later:** the same card must also attack an **Active Directory** lab (see below), so it is designed
+for that from day one.
+
+### How it would work
+1. **Start the agent on the target.** win-target already has the agent (`C:\CalderaAgent\splunkd.exe`).
+   The console switches it on/off over SSH with a **restricted key that can do only that one job**
+   (same idea as the restricted key for the bot status check) - no full shell.
+2. **Start a ready-made attack plan** through Caldera's built-in remote control (its REST API, v2):
+   create an operation with a chosen adversary profile against the agent's group.
+3. **The card shows progress live:** each step Caldera runs, then which lab alarms fired, then the
+   Discord card. Buttons: **Stop** (end the operation + switch the agent off) and **Clean up**.
+
+### Safety (the console stops being "look only" - it can now attack)
+- **Admins only**, behind the same password re-check as the Admin panel, plus an "Are you sure?" step.
+- **Only targets and attack plans from an allow-list** chosen in advance. The button never accepts a
+  typed command, a free IP or a free adversary ID.
+- **Caldera API key** stored like the other secrets (`.env`, owner-only file), never sent to the browser.
+- **Every click is recorded** in the console history: who, when, target, plan, start/stop.
+- Reminder on the card: **take the win-target snapshot first**; a big **Stop** button always visible.
+- Caldera stays on lab-only addresses; the console talks to it only from ai-mw.
+
+### Designed for Active Directory later (do not hard-code win-target)
+- The card reads its **targets from `console/lab.json`** (the machines list the map cards already use),
+  with a new per-machine flag such as `"demo_target": true` and the agent's Caldera group.
+- The **attack plans** come from a small allow-list file (e.g. `console/demo-plans.json`): name, Caldera
+  adversary ID, which targets it may run on, which lab alarms it should trigger.
+- Adding AD later = add the domain controller to lab.json + add AD plans to the allow-list. No rebuild.
+- What the AD lab itself needs (separate phase):
+  - one **Windows Server domain controller** VM; Server Core (no desktop) needs about **2-4 GB RAM** -
+    tight next to the 5 VMs on 32 GB, so switch kali and siem to text mode first
+  - **win-target joins the domain**
+  - **DC logs into Splunk** (Sysmon + Windows Security logs, same forwarder setup as win-target) -
+    otherwise the SOC is blind to the most important machine
+  - AD attack plans in Caldera (finding domain admins, moving between machines, stealing login tickets)
+    and matching detections
+
+### Order of work (when we start)
+1. Caldera API: read-only test from ai-mw (list agents, list adversaries).
+2. Restricted SSH key on win-target: start/stop the agent only.
+3. Allow-list files + lab.json flag.
+4. Backend endpoints (admin + re-auth, history entries) and the Stop path - test Stop first.
+5. The 3D card and the live progress.
+6. Full demo run with snapshot, then write-up.
+7. Later phase: the AD lab, then add it to the card.
