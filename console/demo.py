@@ -119,6 +119,8 @@ def _agents_for(m):
             age = _seen_seconds(a.get("last_seen"))
             found.append({"paw": str(a.get("paw", ""))[:20], "seen_ago": age,
                           "connected": age is not None and age <= FRESH_SECONDS})
+    # Caldera registers every new start as a NEW agent and keeps the old ones, so show the freshest first
+    found.sort(key=lambda a: a["seen_ago"] if a["seen_ago"] is not None else 10**9)
     return found
 
 
