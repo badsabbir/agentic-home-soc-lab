@@ -659,7 +659,8 @@ Sabbir asked for an admin panel: change the console password, login info, "and s
   page with the status bar. Closes on a click elsewhere or Esc. Tested: opens, closes, Admin panel ->
   password box, Log out -> login page.
 
-## PLANNED (not built yet) - the Demo button: launch a simulated attack from the console
+## BUILT 2026-12-12 - the Demo button: launch a simulated attack from the console
+(Planned below, built the same night - see "Demo button: how it was built" further down.)
 Idea (Sabbir, 2026-12-12): one more button in the side menu (next to Hunt, Alerts ...) called **Demo**.
 It opens a 3D card (same style as the machine cards) with options; the first one is **"Deploy Caldera
 agent + start attack"**. Click it, and the whole chain plays out live for a demo:
@@ -710,7 +711,8 @@ for that from day one.
 7. Later phase: the AD lab, then add it to the card.
 
 
-## PLANNED (not built yet) - a MITRE ATT&CK page in the SOC Console
+## BUILT 2026-12-12 - a MITRE ATT&CK page in the SOC Console
+(Planned below, built the same night - see "MITRE page: how it was built" further down.)
 Idea (2026-12-12): the classic ATT&CK matrix inside the console - tactics as columns, techniques as boxes,
 coloured green (caught) / yellow (seen, no alarm) / grey (not tested), from the same data as
 `tests/attack-navigator-layer.json`. Click a box -> which test, which alarm, which Discord card.
@@ -719,3 +721,77 @@ coloured green (caught) / yellow (seen, no alarm) / grey (not tested), from the 
   login needed like the other pages. Fits the demo: run an attack with the Demo button, then show where
   it sits on the matrix.
 - Also later: give every Splunk alarm a `mitre` field, so the AI takes the technique from the alert itself.
+
+
+## 2026-12-12 - Demo button: how it was built
+
+**Step 1 - ai-mw talks to Caldera (read-only test).**
+- Caldera on kali (`/home/sabbir/caldera`, `.venv/bin/python server.py`) listens only on 192.168.50.50:8888.
+- First try from ai-mw **timed out**: kali's firewall allowed 8888 only from the laptop (.1) and win-target
+  (.10, the agent). Found with a bash "knock" (`timeout 5 bash -c '</dev/tcp/IP/PORT'`): 22 open, 8888 blocked.
+- Fix on kali: `sudo ufw allow proto tcp from 192.168.50.20 to any port 8888 comment 'ai-mw: SOC Console demo
+  button (Caldera API)'` (rule [4]). Side find: the console's status-bar knock on kali:8888 had been failing
+  quietly the whole time.
+- The **red** API key was piped kali -> ai-mw without ever showing on screen; it now lives only in
+  `~/soc-console/.env` as `CALDERA_API_KEY` (the temporary file was deleted). PowerShell adds CR+LF when piping,
+  so the key is read with `tr --delete '\r\n'`.
+- `/api/v2/agents` -> `[]` HTTP 200 (works, no agent running); `/api/v2/adversaries` -> 29 plans.
+- **Approved list (`console/demo-plans.json`): Discovery only** (`0f4c3c67-...`). Kept off on purpose: plans
+  that send files to the internet (Thief via DropBox/FTP/GitHub), jump between machines (Worm, Lateral Movement),
+  change security settings (Defense Evasion), or are huge (Everything Bagel, 2,072 steps).
+
+**Step 2 - ai-mw switches the agent on/off on win-target, safely.**
+- Scheduled task `SocLab-CalderaAgent`: runs `C:\CalderaAgent\splunkd.exe -server http://192.168.50.50:8888
+  -group red` as labadmin (S4U = no password stored), **auto-stops after 2 hours**, never two at once.
+- Gatekeeper `C:\SocLab\demo-agent.ps1` (copy in `configs/win-target/demo-agent.ps1`): accepts only
+  **start / stop / status**, logs every call to `C:\SocLab\demo-agent.log`, and only ever touches the agent at
+  exactly `C:\CalderaAgent\splunkd.exe` (never the real Splunk forwarder, also called splunkd). Folder locked
+  to Administrators + SYSTEM.
+- New key on ai-mw `~/.ssh/soclab_demo` (copied to `~/soc-console/tls/demo-agent-key`, mode 600). On win-target
+  it is locked in `administrators_authorized_keys` with `command="...demo-agent.ps1",from="192.168.50.20",
+  no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty`.
+- Tested from ai-mw: status ok; `whoami` refused; plain login refused (no terminal); start -> card **#25**
+  Masquerading (02:43:08) + card **#26** Suricata (rule 2043217 **ET MALWARE Golang/Sandcat**); stop -> off.
+
+**Steps 3-5 - the button.** `console/demo.py` (back end), `demo.js` (3D glass card), endpoints in `main.py`,
+win-target flagged in `lab.json` (`"demo": {"ssh_user": "labadmin", "group": "red"}`).
+- Every call needs the **Admin panel unlocked** (password again). **Stop needs only the login**: stopping can
+  only make things safer, so it keeps working even if the Admin panel locks itself mid-demo.
+- Targets and plans only from the allow-lists, checked again on the server; the Caldera key never reaches the
+  browser; every click goes into the Admin history; one demo at a time; Run needs a connected agent and a
+  two-click confirm. Stop ends every running operation named "SOC Console demo ..." and switches the agent off.
+- Tested before deploying with a pretend Caldera and win-target: **21 checks passed**.
+- Live (03:42 and 03:56): Deploy -> agent connected -> Discovery ran 7 steps (T1033, T1087.001, T1057, T1135,
+  **T1018 failed - no domain controller yet**, T1518.001, T1069.001) -> cards **#27 T1087** (correct time and
+  labadmin), **#28 Masquerading**, **#29 Suricata**. All three expected alarms.
+- Fixes after the live runs: the card showed Caldera's OLDEST agent (Caldera keeps every start as a new agent)
+  -> now the freshest; the first Stop said "agent STILL running" (checked too soon) -> the gatekeeper waits 2 s;
+  the Stop button is grey "Stopped - nothing running" when nothing can be running, red otherwise (and red when
+  the console cannot tell).
+
+## 2026-12-12 - MITRE page: how it was built
+- `tests/attack-navigator-layer.json` = the ONE source: open it in MITRE's ATT&CK Navigator, and the console
+  reads the same file (deployed as `~/soc-console/attack-layer.json`). Picture: `screenshots/attack-coverage.png`.
+- `/mitre` page (`mitre.py`, `mitre.js`, the target icon in the side menu): 14 tactic columns, boxes green /
+  yellow / grey / dark, click for how it was tested + a link to attack.mitre.org. The matrix scrolls on its own
+  (first version pushed the whole page wider).
+- **Live layer** (`/api/mitre/live`, every 2 minutes, last 7 days): bell = alarms whose AI report named the
+  technique (triage database, read-only), eye = Sysmon events carrying the config's technique tag (Splunk,
+  read-only account). The colours never change by themselves: activity is not proof.
+  - "Same family" links a technique only to its own sub-technique (T1087 <-> T1087.001); siblings such as
+    T1059.001 PowerShell and T1059.003 cmd never count for each other (bug caught in testing).
+  - Techniques NOT on the map: alarm-named ones first in red, Sysmon-only tags folded behind a button.
+- First live reading: T1003.001 LSASS eye 20,777 - Sysmon tags EVERY process touching lsass.exe (Defender,
+  services...), so the eye means "Sysmon watches this area", not "this attack happened". Useful for test 12.
+- Not on the map but named by alarms: **T1482** (Caldera's nltest step -> belongs on the map as caught via the
+  discovery burst) and **T1595** (the AI's label for inside scans - wrong, inside scans are T1046 -> fix the
+  Suricata playbook). 32 more Sysmon-only tags, mostly normal Windows background.
+
+## To do (from 2026-12-12)
+- Live check of Suricata v2: one Demo click -> card should say "on win-target" and "command-and-control".
+- Add T1482 to the map; Suricata playbook: T1595 only for scans from OUTSIDE, T1046 for inside.
+- Gatekeeper 2-second wait on win-target, if not applied yet.
+- Decide about the laptop's own SSH logins to kali tripping "SSH scan" (left visible on purpose for now).
+- The 12 coverage tests (snapshot `before-coverage-tests` first), then update the layer file and redeploy it.
+- Later: give every Splunk alarm a `mitre` field; quieten the post-quantum SSH notice; Caldera keeps a new agent
+  per start (could pin one with `-paw`).

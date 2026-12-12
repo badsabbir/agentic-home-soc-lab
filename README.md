@@ -62,13 +62,17 @@ flowchart LR
   - [x] Caldera "Discovery" attack: the tool-based alarm MISSED it, so a new behaviour-based alarm (T1087 PowerShell discovery burst) was built and caught it; a fake `splunkd.exe` in the wrong folder led to the T1036.005 masquerading alarm
   - [x] Full chain end to end (7 Dec 2026): attack -> Splunk -> AI -> IRIS -> Discord -> Isolate -> Release, with two bugs found and fixed on the way
   - [x] Network scan from kali caught by Suricata and triaged automatically (10 Dec 2026)
-  - [ ] A planned list of MITRE ATT&CK techniques, each tested and marked caught / missed (the coverage map)
+  - [x] The coverage map (`tests/coverage-map.md`) and an ATT&CK Navigator layer (`tests/attack-navigator-layer.json`): 11 techniques caught, 2 seen, 1 could not run, 11 still to test
+  - [x] Discovery alarm rebuilt after live tests (PowerShell + cmd + WMIC; users / groups / credentials; sends the time and user to the AI) and Suricata alarm v2 (command-and-control vs scan, names the right machine) - 12 Dec 2026
+  - [ ] The remaining coverage tests (persistence, credential access, defence evasion, impact)
 - [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
   - [x] Alerts with the AI verdict and the decision taken in Discord, Cases from IRIS, Hosts, IP lookup, Hunt (Sysmon, Windows logs and Suricata)
   - [x] A floating AI assistant with short memory, read-only
-  - Still planned from the original list below: live logs, detection health and time to detect, AI quality, MITRE coverage
+  - [x] **Demo button** (12 Dec 2026): one click deploys the Caldera agent on win-target and runs an approved attack plan, with live progress and a Stop button. Admin only, allow-lists only, a locked one-job key on win-target, every click recorded. First runs set off all three expected alarms
+  - [x] **MITRE ATT&CK page** (12 Dec 2026): the coverage as the ATT&CK matrix, plus an automatic live layer (alarms and Sysmon technique tags, last 7 days) that lists possible blind spots
+  - Still planned from the original list below: live logs, detection health and time to detect, AI quality
   - Alerts per day by severity, top alerts, and which detections are too noisy
   - Time to detect: from the attack to the alert
   - AI decisions (Close, Escalate, Need more data) and how often the code safety rules had to overrule the AI
