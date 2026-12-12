@@ -447,3 +447,12 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .mx-dstatus.mx-seen{color:#1a1200}
 .mx-dnote{font-size:13.5px;line-height:1.5;margin:10px 0}
 .mx-dlink{color:var(--accent);font-size:13px}
+.mx-live{display:flex;gap:4px;margin-top:4px}
+.mx-badge{font-size:10.5px;padding:1px 6px;border-radius:9px;background:rgba(0,0,0,.35);color:#fff}
+.mx-seen .mx-badge{color:#fff}
+.mx-ok{color:var(--muted);font-size:13px}
+.mx-newh{font-size:13px;color:#d29922;margin:10px 0 6px}
+.mx-newlist{display:flex;flex-wrap:wrap;gap:8px}
+.mx-newitem{background:#2a2108;border:1px solid #d29922;color:#f0d58a;border-radius:7px;padding:5px 10px;
+  font-size:12.5px;text-decoration:none}
+.mx-newitem:hover{background:#3a2d0b}

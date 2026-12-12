@@ -6,7 +6,7 @@
   var CLS = { "caught": "mx-caught", "seen": "mx-seen", "could not run": "mx-blocked", "not tested": "mx-untested" };
   var LABEL = { "caught": "Caught: an alarm reached Discord", "seen": "Seen in the logs, no alarm",
                 "could not run": "Tried, could not run", "not tested": "Not tested yet" };
-  var selected = null;
+  var selected = null, liveData = null, lastPick = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -41,6 +41,12 @@
     box.appendChild(el("div", "mx-dline", "Tactic: " + tactic));
     box.appendChild(el("div", "mx-dline mx-dstatus " + CLS[t.status], LABEL[t.status]));
     box.appendChild(el("p", "mx-dnote", t.note || "No note."));
+    var lv = liveData && liveData.badges[t.id];
+    var liveLine = !liveData ? "Live: still checking…" : !lv
+      ? "Live, last " + liveData.days + " days: no alarm and no tagged Sysmon event."
+      : "Live, last " + liveData.days + " days: " + count(lv.fired, lv.fired_family, "alarm") + " · " +
+        count(lv.seen, lv.seen_family, "Sysmon event");
+    box.appendChild(el("div", "mx-dline", liveLine));
     var a = el("a", "mx-dlink", "Open " + t.id + " on attack.mitre.org");
     a.href = t.link;
     a.target = "_blank";
@@ -59,6 +65,7 @@
       tac.techniques.forEach(function (t) {
         var b = el("button", "mx-box " + CLS[t.status]);
         b.type = "button";
+        b.setAttribute("data-id", t.id);
         b.title = t.id + " " + t.name + " - " + LABEL[t.status];
         b.appendChild(el("span", "mx-id", t.id));
         b.appendChild(el("span", "mx-name", t.name));
@@ -66,11 +73,70 @@
           if (selected) { selected.classList.remove("mx-on"); }
           selected = b;
           b.classList.add("mx-on");
+          lastPick = [t, tac.name];
           detail(t, tac.name);
         });
         col.appendChild(b);
       });
       host.appendChild(col);
+    });
+  }
+
+  function count(exact, family, word) {
+    var text = exact + " " + word + (exact === 1 ? "" : "s");
+    if (family) { text += " (+" + family + " for the same technique family)"; }
+    return text;
+  }
+
+  function badges() {
+    Array.prototype.forEach.call(document.querySelectorAll(".mx-box"), function (b) {
+      var old = b.querySelector(".mx-live");
+      if (old) { b.removeChild(old); }
+      var lv = liveData && liveData.badges[b.getAttribute("data-id")];
+      if (!lv) { return; }
+      var row = el("span", "mx-live");
+      var f = lv.fired + lv.fired_family, s = lv.seen + lv.seen_family;
+      if (f) { row.appendChild(el("span", "mx-badge mx-bfired", "\uD83D\uDD14 " + f)); }
+      if (s) { row.appendChild(el("span", "mx-badge mx-bseen", "\uD83D\uDC41 " + s)); }
+      b.appendChild(row);
+    });
+  }
+
+  function newList() {
+    var host = document.getElementById("mx-new");
+    clear(host);
+    if (!liveData.not_on_map.length) {
+      host.appendChild(el("p", "mx-ok", "Nothing new: everything seen or alarmed in the last " +
+        liveData.days + " days is already on the map."));
+      return;
+    }
+    host.appendChild(el("h3", "mx-newh", "Seen recently but NOT on the map - possible blind spots to test"));
+    var list = el("div", "mx-newlist");
+    liveData.not_on_map.forEach(function (n) {
+      var a = el("a", "mx-newitem");
+      a.href = n.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.appendChild(el("b", null, n.id));
+      a.appendChild(el("span", null, (n.fired ? " \uD83D\uDD14 " + n.fired : "") + (n.seen ? " \uD83D\uDC41 " + n.seen : "")));
+      list.appendChild(a);
+    });
+    host.appendChild(list);
+  }
+
+  function loadLive(force) {
+    fetch("/api/mitre/live" + (force ? "?refresh=1" : ""), { credentials: "same-origin" }).then(function (res) {
+      if (res.status === 401) { return null; }
+      return res.json();
+    }).then(function (data) {
+      if (!data || data.error) { return; }
+      liveData = data;
+      var note = "checked " + data.checked_at;
+      if (data.problems.length) { note += " · could not read: " + data.problems.join("; "); }
+      document.getElementById("mx-live-note").textContent = note;
+      badges();
+      newList();
+      if (lastPick) { detail(lastPick[0], lastPick[1]); }
+    }).catch(function (err) {
+      document.getElementById("mx-live-note").textContent = "could not load: " + err.message;
     });
   }
 
@@ -86,6 +152,7 @@
       document.getElementById("mx-note").textContent = data.description;
       tiles(data.counts);
       matrix(data);
+      badges();
     }).catch(function (err) {
       var problem = document.getElementById("mx-problem");
       problem.textContent = "Could not load: " + err.message;
@@ -93,4 +160,6 @@
     });
   }
   load();
+  loadLive(false);
+  setInterval(function () { loadLive(false); }, 120000);
 })();

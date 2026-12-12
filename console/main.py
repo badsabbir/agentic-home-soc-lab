@@ -849,6 +849,14 @@ MITRE_PAGE = """<div class="shell">
         Each box is one technique. Click a box to see how it was tested and which alarm caught it.
         Grey columns are goals the lab has not tested at all yet.</p>
     </section>
+    <section class="card" id="mx-live">
+      <h2>Live: last 7 days <span class="note" id="mx-live-note">checking the alarms and Sysmon...</span></h2>
+      <p class="later">Automatic, refreshed every 2 minutes. On the boxes: <b>&#128276;</b> = alarms whose AI report
+        named the technique, <b>&#128065;</b> = Sysmon events tagged with it. This is activity, not proof: the
+        colours above only change after a test. Techniques that appear here but are <b>not on the map</b> are
+        listed below - possible blind spots to test.</p>
+      <div id="mx-new"></div>
+    </section>
     <section class="card mx-detail mx-hint" id="mx-detail">Click a technique to see its details.</section>
   </div>
 
@@ -1229,6 +1237,13 @@ def mitre_page(request: Request):
     if not logged_in(request):
         return RedirectResponse("/login", status_code=303)
     return page("SOC Console - MITRE ATT&CK", MITRE_PAGE, with_status=True)
+
+
+@app.get("/api/mitre/live")
+def api_mitre_live(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return mitre.live(force=refresh)
 
 
 @app.get("/api/mitre")
