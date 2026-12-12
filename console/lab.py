@@ -36,13 +36,19 @@ def _load():
         logs_as = m.get("logs_as")
         if logs_as is not None and not SAFE_NAME.match(str(logs_as)):
             raise ValueError(f"lab.json: {m['id']} has a bad logs_as")
+        demo = m.get("demo")
+        if demo is not None:
+            if not (SAFE_NAME.match(str(demo.get("ssh_user", ""))) and SAFE_NAME.match(str(demo.get("group", "")))):
+                raise ValueError(f"lab.json: {m['id']} has a bad demo block (ssh_user, group)")
+            demo = {"ssh_user": str(demo["ssh_user"]), "group": str(demo["group"])}
         machines[m["id"]] = {
             "id": m["id"], "name": m["name"], "ip": str(ip), "mac": mac,
             "role": str(m.get("role", "")), "os": str(m.get("os", "")),
             "runs": [str(x) for x in m.get("runs", [])],
             "logs_as": logs_as, "checks": [str(x) for x in m.get("checks", [])],
             "map": {"x": float(m["map"]["x"]), "y": float(m["map"]["y"]),
-                    "sub": str(m["map"].get("sub", ""))}}
+                    "sub": str(m["map"].get("sub", ""))},
+            "demo": demo}
     missing = [i for i in NEEDED if i not in machines]
     if missing:
         raise ValueError(f"lab.json: missing machine(s) {missing} - the console needs them")
@@ -59,6 +65,12 @@ def ip(machine_id):
 
 def machine(machine_id):
     return LAB["machines"].get(machine_id)
+
+
+def demo_target(machine_id):
+    """The machine, only if lab.json allows the Demo button to attack it (a "demo" block)."""
+    m = LAB["machines"].get(machine_id)
+    return m if m and m.get("demo") else None
 
 
 def for_browser():

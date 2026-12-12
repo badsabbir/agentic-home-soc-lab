@@ -27,6 +27,7 @@ import lab
 from machine import all_hosts, details as machine_details
 from chatlookup import lookup as chat_lookup
 import admin
+import demo
 import ask as ask_module
 from status import SPLUNK_FINGERPRINT
 
@@ -114,6 +115,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -238,7 +240,8 @@ OVERVIEW_PAGE = """<div class="shell">
 </div>
 <script src="/static/machinecard.js"></script>
 <script src="/static/overview.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 IP_CHIPS = """    <span class="chip">Asks: <b>AbuseIPDB + VirusTotal</b></span>
     <span class="chip">Through: <b>the triage app</b></span>
@@ -279,6 +282,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -367,7 +371,8 @@ ALERTS_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/alerts.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 IP_PAGE = """<div class="shell">
 <nav class="rail">
@@ -378,6 +383,7 @@ IP_PAGE = """<div class="shell">
   <a class="on" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -466,7 +472,8 @@ IP_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/iplookup.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 HUNT_PAGE = """<div class="shell">
 <nav class="rail">
@@ -477,6 +484,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -592,7 +600,8 @@ HUNT_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/hunt.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 CASES_PAGE = """<div class="shell">
 <nav class="rail">
@@ -603,6 +612,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -683,7 +693,8 @@ CASES_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/cases.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 HOSTS_PAGE = """<div class="shell">
 <nav class="rail">
@@ -694,6 +705,7 @@ HOSTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -777,7 +789,8 @@ HOSTS_PAGE = """<div class="shell">
 </div>
 <script src="/static/machinecard.js"></script>
 <script src="/static/hosts.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 ADMIN_PAGE = """<div class="shell">
 <nav class="rail">
@@ -788,6 +801,7 @@ ADMIN_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
   <a class="" href="#" data-open-chat title="Ask the AI (opens the chat)"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10l-5.4 2.1L12 17.5l-2.1-5.4L4.5 10l5.4-1.6z"/></svg></a>
 </nav>
@@ -897,7 +911,8 @@ ADMIN_PAGE = """<div class="shell">
   </button>
 </div>
 <script src="/static/admin.js"></script>
-<script src="/static/bubble.js"></script>"""
+<script src="/static/bubble.js"></script>
+<script src="/static/demo.js"></script>"""
 
 
 @app.get("/login")
@@ -1266,6 +1281,53 @@ def api_admin_lock(request: Request):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- Demo button (Admin only)
+# The ONE part of the console that can attack. Every call needs the Admin panel unlocked, the
+# target and plan must be on the allow-lists (lab.json "demo" block, demo-plans.json), and every
+# action goes into the console history. See demo.py for the full list of fences.
+def _who(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@app.get("/api/demo")
+def api_demo(request: Request):
+    if not admin_unlocked(request):
+        return admin_refused(request)
+    return demo.overview()
+
+
+@app.post("/api/demo/agent")
+def api_demo_agent(request: Request, target: str = Form(...)):
+    if not admin_unlocked(request, touch=True):
+        return admin_refused(request)
+    answer = demo.start_agent(target)
+    admin.record("demo: agent start", _who(request), f"{target[:40]} -> {answer['message'][:80]}")
+    log.warning("DEMO agent start on %s by %s: %s", target[:40], _who(request), answer["message"][:80])
+    return answer
+
+
+@app.post("/api/demo/run")
+def api_demo_run(request: Request, target: str = Form(...), plan: str = Form(...)):
+    if not admin_unlocked(request, touch=True):
+        return admin_refused(request)
+    answer = demo.run_plan(target, plan)
+    admin.record("demo: run plan", _who(request), f"{plan[:30]} on {target[:40]} -> {answer['message'][:80]}")
+    log.warning("DEMO run %s on %s by %s: %s", plan[:30], target[:40], _who(request), answer["message"][:80])
+    return answer
+
+
+@app.post("/api/demo/stop")
+def api_demo_stop(request: Request):
+    """Stop must always be reachable while logged in - even if the Admin panel has just locked
+    itself mid-demo. Stopping can only make things safer, so it needs the login, not the unlock."""
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    answer = demo.stop_all()
+    admin.record("demo: STOP", _who(request), answer["message"][:120])
+    log.warning("DEMO STOP by %s: %s", _who(request), answer["message"][:120])
+    return answer
+
+
 @app.get("/api/lab")
 def api_lab(request: Request):
     """The machines from lab.json, for drawing the map. Login needed, like every /api route."""
@@ -1336,6 +1398,7 @@ STATIC_FILES = {"status.js": "application/javascript",
                 "hosts.js": "application/javascript",
                 "admin.js": "application/javascript",
                 "usermenu.js": "application/javascript",
+                "demo.js": "application/javascript",
                 "console.css": "text/css"}
 
 

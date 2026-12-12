@@ -10,7 +10,9 @@
     "        The card shows the MAC it really sees; copy it here once to switch the watchdog on.",
     "logs_as = the host name Splunk stores its logs under, or null if it sends no logs.",
     "checks  = which status-bar checks belong to this machine. map = where it sits on the map,",
-    "          and sub = the small line under its name there."
+    "          and sub = the small line under its name there.",
+    "demo    = OPTIONAL. Only machines with this block can be attacked by the Demo button.",
+    "          ssh_user = the account its locked demo key logs into; group = the Caldera agent group."
   ],
   "network": "192.168.50.0/24",
   "machines": [
@@ -21,7 +23,8 @@
     {"id": "win-target", "name": "win-target", "ip": "192.168.50.10", "mac": "00:0c:29:8c:4e:2e",
      "role": "endpoint (the machine that gets attacked)", "os": "Windows 10",
      "runs": ["Sysmon", "Splunk forwarder", "OpenSSH + isolation script"],
-     "logs_as": "win-target", "checks": ["win-target logs"], "map": {"x": 95, "y": 200, "sub": "endpoint"}},
+     "logs_as": "win-target", "checks": ["win-target logs"], "map": {"x": 95, "y": 200, "sub": "endpoint"},
+     "demo": {"ssh_user": "labadmin", "group": "red"}},
     {"id": "siem", "name": "siem", "ip": "192.168.50.30", "mac": "00:0c:29:28:b4:32",
      "role": "SIEM (collects and searches the logs)", "os": "Ubuntu",
      "runs": ["Splunk (web 8000, API 8089)"],

@@ -30,7 +30,8 @@ LOGINS_FILE = DATA / "logins.jsonl"
 STARTED = time.time()
 MIN_LENGTH, MAX_LENGTH = 12, 128
 SETTINGS = ["CONSOLE_PASSWORD_HASH", "CONSOLE_SESSION_SECRET", "SPLUNK_USER", "SPLUNK_PASSWORD",
-            "IRIS_API_KEY", "TRIAGE_LOOKUP_TOKEN", "BOT_ASK_TOKEN"]
+            "IRIS_API_KEY", "TRIAGE_LOOKUP_TOKEN", "BOT_ASK_TOKEN",
+            "CALDERA_API_KEY"]
 _lock = threading.Lock()
 _memory_log = []            # used only if data/ cannot be written, so nothing is lost silently
 

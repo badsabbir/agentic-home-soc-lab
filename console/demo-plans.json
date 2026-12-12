@@ -1,0 +1,17 @@
+{
+  "_read_me": [
+    "THE ONLY attack plans the SOC Console Demo button may start. Anything not listed here is refused.",
+    "adversary_id = Caldera's id for the plan (from /api/v2/adversaries). targets = lab.json ids with a demo block.",
+    "expect = the lab alarms this plan should set off, shown on the card so the demo can be checked.",
+    "Kept OFF on purpose: plans that send files to the internet (Thief via DropBox/FTP/GitHub), jump to",
+    "other machines (Worm, Lateral Movement), change security settings (Defense Evasion), or are huge",
+    "(Everything Bagel). Add one only after testing it by hand with a snapshot ready."
+  ],
+  "plans": [
+    {"id": "discovery", "name": "Discovery", "adversary_id": "0f4c3c67-845e-49a0-927e-90ed33c044e0",
+     "about": "Looks around: users, groups, processes, shares, network, antivirus. Changes nothing.",
+     "targets": ["win-target"],
+     "expect": ["T1036.005 Masquerading (agent starts)", "Suricata: Sandcat agent traffic",
+                "T1087 discovery burst"]}
+  ]
+}
