@@ -1,0 +1,280 @@
+{
+ "name": "Agentic Home SOC Lab - detection coverage",
+ "versions": {
+  "attack": "16",
+  "navigator": "5.1.0",
+  "layer": "4.5"
+ },
+ "domain": "enterprise-attack",
+ "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-12). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
+ "filters": {
+  "platforms": [
+   "Windows",
+   "Linux",
+   "Network"
+  ]
+ },
+ "sorting": 3,
+ "hideDisabled": false,
+ "layout": {
+  "layout": "side",
+  "showName": true,
+  "showID": true,
+  "aggregateFunction": "max"
+ },
+ "techniques": [
+  {
+   "techniqueID": "T1033",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1033 Account discovery burst. Atomic T1033-1 (2026-11-23).",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1087.001",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1087 discovery burst v3 (users/groups/credentials kinds). Live: Atomic T1087.001-8, card #24 (2026-12-12).",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1069.001",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('groups' kind, net localgroup). Live card #24; Caldera Discovery step 2026-12-12.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1057",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('processes'). Caldera Discovery, card #27 (2026-12-12).",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1135",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('shares'). Caldera Discovery, card #27.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1016",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('system-network'). Caldera Discovery, card #27.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1518.001",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('security-tools', added 2026-12-11). Caldera antivirus check, card #27.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1046",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Suricata network alert. nmap from kali (2026-12-10).",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1059.001",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1059.001 Encoded PowerShell. Atomic T1059.001-17.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "execution"
+  },
+  {
+   "techniqueID": "T1036.005",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1036.005 Masquerading (fake splunkd.exe in C:\\CalderaAgent). Caldera agent / Demo button, cards #25 #28.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "defense-evasion"
+  },
+  {
+   "techniqueID": "T1071.001",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Suricata network alert v2: ET MALWARE Golang/Sandcat (Caldera agent -> kali:8888). Cards #26 #29 (2026-12-12).",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "command-and-control"
+  },
+  {
+   "techniqueID": "T1082",
+   "color": "#d29922",
+   "score": 2,
+   "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1047",
+   "color": "#d29922",
+   "score": 2,
+   "comment": "WMIC.exe recorded by Sysmon (re-checked 2026-12-11, T1082-27). No alarm of its own.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "execution"
+  },
+  {
+   "techniqueID": "T1018",
+   "color": "#6e7681",
+   "score": 0,
+   "comment": "Caldera Discovery tried it (2026-12-12) and it FAILED: no domain controller yet. Re-test after the Active Directory phase.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "discovery"
+  },
+  {
+   "techniqueID": "T1059.003",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (cmd.exe) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "execution"
+  },
+  {
+   "techniqueID": "T1053.005",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (scheduled task) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true
+  },
+  {
+   "techniqueID": "T1547.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (Run keys) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true
+  },
+  {
+   "techniqueID": "T1136.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (new local account) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "persistence"
+  },
+  {
+   "techniqueID": "T1105",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (tool download) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "command-and-control"
+  },
+  {
+   "techniqueID": "T1218.011",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (rundll32) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "defense-evasion"
+  },
+  {
+   "techniqueID": "T1070.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (clear event logs) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "defense-evasion"
+  },
+  {
+   "techniqueID": "T1562.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (disable Defender (Defender log not collected yet)) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "defense-evasion"
+  },
+  {
+   "techniqueID": "T1003.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (LSASS dump) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "credential-access"
+  },
+  {
+   "techniqueID": "T1110.001",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (password guessing from kali) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "tactic": "credential-access"
+  },
+  {
+   "techniqueID": "T1490",
+   "color": "#30363d",
+   "score": 0,
+   "comment": "Not tested yet (vssadmin delete shadows) - in tests/coverage-map.md 'To test'.",
+   "enabled": true,
+   "showSubtechniques": false,
+   "tactic": "impact"
+  }
+ ],
+ "gradient": {
+  "colors": [
+   "#30363d",
+   "#2ea043"
+  ],
+  "minValue": 0,
+  "maxValue": 3
+ },
+ "legendItems": [
+  {
+   "label": "Caught: alarm -> Discord",
+   "color": "#2ea043"
+  },
+  {
+   "label": "Seen in logs, no alarm",
+   "color": "#d29922"
+  },
+  {
+   "label": "Tried, could not run (no AD yet)",
+   "color": "#6e7681"
+  },
+  {
+   "label": "Not tested yet",
+   "color": "#30363d"
+  }
+ ],
+ "showTacticRowBackground": true,
+ "tacticRowBackground": "#0d1f1d",
+ "selectTechniquesAcrossTactics": true,
+ "selectSubtechniquesWithParent": false
+}

@@ -20,6 +20,13 @@ records, and what it misses, so the gaps become the next detections.
 6. **Subtract the test tool's fingerprints:** Invoke-AtomicTest runs `whoami` on every call (seen
    2026-12-11, confirmed with a `-ShowDetailsBrief` call that ran no test: exactly one new whoami), and our own manual checks count too. An alert that only fires because of those is NOT a catch.
 
+## Picture: the ATT&CK Navigator layer
+`tests/attack-navigator-layer.json` colours MITRE ATT&CK by this map (green = caught, yellow = seen, grey =
+not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -> **Open Existing Layer** ->
+**Upload from local** -> pick the file. Update the file whenever a row below changes.
+
+![ATT&CK coverage](../screenshots/attack-coverage.png)
+
 ## Already tested
 | Technique | Tactic | How it was tested | Seen in | Alert | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -28,13 +35,16 @@ records, and what it misses, so the gaps become the next detections.
 | T1087/T1057/T1135/T1016 discovery via PowerShell | Discovery | Caldera "Discovery" operation (2026-12-03) | Sysmon 1 | T1087 PowerShell discovery burst | ✅ (the tool-based alert MISSED it first - the reason this alert exists) |
 | T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ |
 | T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ |
+| T1071.001 Web Protocols (command-and-control) | Command and Control | Caldera agent via the SOC Console Demo button (2026-12-12) | Suricata (ET MALWARE Golang/Sandcat) | Suricata network alert | ✅ cards #26 #29 (v2 names win-target and says command-and-control) |
+| T1057 / T1135 / T1016 / T1518.001 / T1069.001 discovery via PowerShell | Discovery | Caldera Discovery from the Demo button (2026-12-12) | Sysmon 1 | T1087 discovery burst v3 | ✅ card #27, 5 kinds, correct time + labadmin |
+| T1018 Remote System Discovery | Discovery | Caldera Discovery step (2026-12-12) | - | - | ⏳ the step FAILED: no domain controller yet. Re-test after Active Directory |
 | T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 (2026-11-23) | - | - | ❌ then; **re-checked 2026-12-11 with T1082-27: WMIC.exe IS recorded now** (10 events, tag T1047). The November miss is unexplained (forwarder problem?) |
 | T1082-27 System Information Discovery with WMIC (Aurora Stealer pattern) | Discovery | Atomic T1082-27 (2026-12-11) | Sysmon 1 (WMIC.exe x10) | - | 🟡 seen, no alert. See T1082-27. **Alert added 2026-12-11 (T1087 v2): 13 commands in 10 min -> fires on the recorded data. Live re-test pending** |
 
 ## To test (in this order: harmless first, the ones that change Windows settings last)
 | # | Technique | Tactic | Why an L1 analyst meets it | Should be seen in | Alert today? | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8. **Alert added 2026-12-11 (T1087 v2): 13 commands in 10 min -> fires on the recorded data. Live re-test (Discord card) pending.** |
+| 1 | T1087.001 Local Account Discovery (`net user`) | Discovery | first thing after a break-in | Sysmon 1 | T1033 burst needs 2 DIFFERENT tools | 🟡 seen, no alert of its own (2026-12-11) - `net` + `cmdkey` count as 1 tool; the 00:30 alert only fired because of `whoami` runs by Atomic Red Team itself (and our own check). See T1087.001-8. ~~Alert added 2026-12-11 (T1087 v2): 13 commands~~ - **corrected 2026-12-12:** the test itself is only 8 commands (the 13 included Atomic's `whoami` and our own checks), so v2 missed it live. **T1087 v3** splits accounts into users / groups / credentials -> 3 kinds. **✅ caught live 2026-12-12: card #24** (02:20 run). |
 | 2 | T1082 System Information Discovery (`systeminfo`) | Discovery | same | Sysmon 1 | no (T1087 burst = PowerShell only) | 🟡 seen, no alert (2026-12-11, both alerts 0 results at 00:50). See T1082-1. Still 🟡 with T1087 v2 on purpose: 1 kind + 7 commands (one `systeminfo` is normal admin work) |
 | 3 | T1047 Windows Management Instrumentation | Execution | runs programs without a visible window | Sysmon 1 (gap above), WMI events | no | ⏳ |
 | 4 | T1059.003 Windows Command Shell | Execution | most attacks touch cmd.exe | Sysmon 1 | no | ⏳ |

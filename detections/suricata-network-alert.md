@@ -22,7 +22,7 @@ index=suricata event_type=alert NOT alert.signature="SURICATA *"
 | eval dest_name=case(dest_ip="192.168.50.10","win-target", dest_ip="192.168.50.20","ai-mw",
                       dest_ip="192.168.50.30","siem", dest_ip="192.168.50.40","case-bot",
                       dest_ip="192.168.50.50","kali", true(), dest_ip)
-| eval all_rules=mvjoin(signatures," | ")." | ".mvjoin(categories," | ")
+| eval all_rules=mvjoin(signatures," ; ")." ; ".mvjoin(categories," ; ")
 | eval kind=case(match(all_rules,"(?i)ET (MALWARE|TROJAN)|CnC|C2|trojan|command and control"),
                    "command-and-control: a machine checking in with a remote controller for orders",
                  match(all_rules,"(?i)exploit|web application attack|privilege gain"),

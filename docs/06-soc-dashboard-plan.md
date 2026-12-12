@@ -708,3 +708,14 @@ for that from day one.
 5. The 3D card and the live progress.
 6. Full demo run with snapshot, then write-up.
 7. Later phase: the AD lab, then add it to the card.
+
+
+## PLANNED (not built yet) - a MITRE ATT&CK page in the SOC Console
+Idea (2026-12-12): the classic ATT&CK matrix inside the console - tactics as columns, techniques as boxes,
+coloured green (caught) / yellow (seen, no alarm) / grey (not tested), from the same data as
+`tests/attack-navigator-layer.json`. Click a box -> which test, which alarm, which Discord card.
+- First step done: the Navigator layer file (open it in MITRE's free Navigator website).
+- Later: a "MITRE" button in the side menu, served from that JSON (one source of truth), read-only,
+  login needed like the other pages. Fits the demo: run an attack with the Demo button, then show where
+  it sits on the matrix.
+- Also later: give every Splunk alarm a `mitre` field, so the AI takes the technique from the alert itself.
