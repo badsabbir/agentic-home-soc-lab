@@ -164,9 +164,18 @@ The lab is built so more victims and users can be added without rewriting any de
 
 1. **More victims on the same laptop (free):** turn off the virtual computers a test doesn't need, use **linked clones** (a copy that shares the original's disk, so it takes only a few GB) and **snapshots** (save a clean state, attack, roll back). Small Linux victims need only 1–2 GB of memory. New victims take the next free addresses (`192.168.50.11`, `.12`, ...) and get the same Sysmon and forwarder setup.
 2. **Real users with Active Directory:** add a Windows Server **domain controller** (the server that manages users and computers in a company, free 180-day evaluation) and join the victims to it. This makes company-style attacks testable, such as password guessing and new admin accounts, which are everyday SOC alerts.
-3. **More hardware when memory runs out:** move the lab to a used mini PC with 64 GB of memory running **Proxmox** (free software for running many virtual computers on a small home server).
+   - Future addition (decided 2026-12-12): Server Core domain controller (~2-4 GB RAM; switch kali and siem to text mode first), win-target joins the domain, the DC's Sysmon + Security logs go to Splunk, then AD attack plans in Caldera. The SOC Console **Demo button** is designed to take the DC as a target later (see `docs/06-soc-dashboard-plan.md`).
+3. **EDR - a guard that acts inside each computer (future addition, decided 2026-12-12).** Today the lab
+   already watches (Sysmon), decides (Splunk alarms + AI + IRIS) and responds (Discord Isolate), but cannot
+   stop one program or collect evidence on the machine itself. Planned, lightest first:
+   - **Microsoft Defender's own log into Splunk** - win-target's built-in antivirus, ~0 extra memory. A known
+     gap in `tests/coverage-map.md`, needed before test 11 (switching off the antivirus).
+   - **Velociraptor** (free, ~1 GB) - remote investigation, evidence collection and killing processes; fits
+     incident response / digital forensics. Could later add "collect evidence" / "kill process" to the Demo card.
+   - Wazuh (full open-source EDR) skipped for now: ~4 GB+ and it overlaps with Splunk.
+4. **More hardware when memory runs out:** move the lab to a used mini PC with 64 GB of memory running **Proxmox** (free software for running many virtual computers on a small home server).
 
-Plan: finish Phases 4 and 5 first, then Active Directory, then hardware only if memory becomes the limit.
+Plan: finish Phases 5 and 6 first, then Active Directory and EDR, then hardware only if memory becomes the limit.
 
 ---
 
