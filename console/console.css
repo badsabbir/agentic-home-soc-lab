@@ -410,6 +410,7 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .dm-btn:disabled{background:#1d3330;color:var(--muted);cursor:not-allowed}
 .dm-btn.dm-armed{background:#d29922;color:#1a1200}
 .dm-btn.dm-stop{background:#da3633;color:#fff;width:100%}
+.dm-btn.dm-stop.dm-stopped,.dm-btn.dm-stop:disabled{background:#1d3330;color:var(--muted)}
 .dm-link{color:#052220}
 .dm-select{background:#071211;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:12px}
 .dm-steps{display:flex;flex-direction:column;gap:3px;margin-top:4px}

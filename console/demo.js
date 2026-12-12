@@ -229,18 +229,24 @@
       body.appendChild(s3);
     }
 
-    body.appendChild(stopSection());
+    // Red only when something could be running. If the console cannot tell (win-target did not
+    // answer), it stays red: better a Stop button too many than one missing when it is needed.
+    var agentOn = t && /agent=running/.test(t.gatekeeper);
+    var active = !!(running || connected || agentOn || (t && !t.gatekeeper_ok) || !t);
+    body.appendChild(stopSection(active));
     var foot = el("div", "mc-foot",
       "Every action is recorded in the Admin history · the agent switches itself off after 2 h");
     body.appendChild(foot);
   }
 
-  function stopSection() {
+  function stopSection(active) {
+    if (active === undefined) { active = true; }       // unknown (e.g. locked card) -> keep it red
     var s = el("div", "mc-section");
-    s.appendChild(button("Stop everything", "dm-stop", function () {
-      armed = false;
-      act("/api/demo/stop", {}, "Stopping: ending the operation and switching the agent off…");
-    }, false));
+    s.appendChild(button(active ? "Stop everything" : "Stopped · nothing running",
+      active ? "dm-stop" : "dm-stop dm-stopped", function () {
+        armed = false;
+        act("/api/demo/stop", {}, "Stopping: ending the operation and switching the agent off…");
+      }, !active));
     s.appendChild(el("div", "dm-msgbox"));
     return s;
   }
