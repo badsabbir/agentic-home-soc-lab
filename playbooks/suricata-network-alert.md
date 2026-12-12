@@ -16,6 +16,31 @@ fired (`signatures`), their kind (`categories`), the source and the target, and 
 - Exploit, trojan or command-and-control rules = something tried to **break in or remote-control**
   a machine. Much more serious.
 
+## Read these facts first (version 2, 2026-12-12)
+
+- `kind` says in plain words WHAT fired. **Use its words.** Never call command-and-control traffic a
+  "scan", and never call a scan a break-in.
+- `host` is the machine to LOOK AT and `looked_at` says whether that is the source or the target.
+  For command-and-control from a lab machine, `host` is the **SOURCE**: the machine taking orders.
+- `src_name` and `dest_name` give both machines' lab names. Use them instead of bare IPs.
+- `sends_sysmon`: only win-target sends Sysmon logs. If it says "no", do NOT suggest a Sysmon search on
+  that machine; use the Suricata searches instead.
+
+## Command-and-control (C2): a machine checking in for orders
+
+Rules such as "ET MALWARE ...", "ET TROJAN ...", or names with CnC / C2, or the category "A Network Trojan
+was detected", mean a program on the SOURCE is regularly **checking in with a remote controller** for
+orders. That is worse than a scan: it suggests the source is already **compromised**.
+- In this lab, `ET MALWARE Golang/Sandcat ...` from win-target to kali port 8888 is **Caldera's agent**
+  (Sandcat) talking to Caldera. During a planned purple-team test or a Demo-button run it is expected.
+- Look on the SOURCE (`host`) for the program that made the connection: Sysmon 3 (network connection)
+  to `dest_ip` gives the program's path, then Sysmon 1 for what started it.
+  ```spl
+  index=sysmon host="<host>" EventCode=3 DestinationIp="<dest_ip>" earliest=-1h | stats count, values(DestinationPort) by Image
+  ```
+- **Severity: High.** **Decide:** Close only if it was a planned test (say who ran it and when);
+  otherwise Escalate. Isolating the SOURCE stops it taking orders; a human decides.
+
 ## Normal or suspicious?
 
 | Usually normal | Suspicious |
@@ -46,6 +71,7 @@ fired (`signatures`), their kind (`categories`), the source and the target, and 
    ```spl
    index=suricata event_type!=alert ((src_ip="<src_ip>" dest_ip="<dest_ip>") OR (src_ip="<dest_ip>" dest_ip="<src_ip>")) earliest=-1h
    ```
+   Only if `sends_sysmon` is "yes" (win-target):
    ```spl
    index=sysmon host="<host>" EventCode=3 (SourceIp="<src_ip>" OR DestinationIp="<src_ip>") earliest=-1h
    ```
