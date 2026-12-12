@@ -456,3 +456,8 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .mx-newitem{background:#2a2108;border:1px solid #d29922;color:#f0d58a;border-radius:7px;padding:5px 10px;
   font-size:12.5px;text-decoration:none}
 .mx-newitem:hover{background:#3a2d0b}
+.mx-bellh{color:#ff8a84}
+.mx-newitem.mx-newbell{background:#3a1110;border-color:#da3633;color:#ffd1ce}
+.mx-newitem.mx-newbell:hover{background:#4d1514}
+.mx-toggle{margin-top:12px}
+.mx-note2{color:var(--muted);font-size:12.5px;margin:8px 0}

@@ -102,24 +102,52 @@
     });
   }
 
+  var showTags = false;
+  function chipFor(n, strong) {
+    var a = el("a", "mx-newitem" + (strong ? " mx-newbell" : ""));
+    a.href = n.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.appendChild(el("b", null, n.id));
+    a.appendChild(el("span", null, (n.fired ? " \uD83D\uDD14 " + n.fired : "") + (n.seen ? " \uD83D\uDC41 " + n.seen : "")));
+    return a;
+  }
   function newList() {
     var host = document.getElementById("mx-new");
     clear(host);
-    if (!liveData.not_on_map.length) {
+    var items = liveData.not_on_map;
+    if (!items.length) {
       host.appendChild(el("p", "mx-ok", "Nothing new: everything seen or alarmed in the last " +
         liveData.days + " days is already on the map."));
       return;
     }
-    host.appendChild(el("h3", "mx-newh", "Seen recently but NOT on the map - possible blind spots to test"));
-    var list = el("div", "mx-newlist");
-    liveData.not_on_map.forEach(function (n) {
-      var a = el("a", "mx-newitem");
-      a.href = n.link; a.target = "_blank"; a.rel = "noopener noreferrer";
-      a.appendChild(el("b", null, n.id));
-      a.appendChild(el("span", null, (n.fired ? " \uD83D\uDD14 " + n.fired : "") + (n.seen ? " \uD83D\uDC41 " + n.seen : "")));
-      list.appendChild(a);
-    });
-    host.appendChild(list);
+    // 1) alarms named it: something actually ALARMED -> first, in a strong colour
+    var bells = items.filter(function (n) { return n.fired > 0; })
+      .sort(function (x, y) { return y.fired - x.fired || x.id.localeCompare(y.id); });
+    // 2) only Sysmon tags: the config labels whole areas of normal Windows behaviour -> folded away
+    var tags = items.filter(function (n) { return !n.fired; })
+      .sort(function (x, y) { return y.seen - x.seen || x.id.localeCompare(y.id); });
+    if (bells.length) {
+      host.appendChild(el("h3", "mx-newh mx-bellh", "An alarm named these, but they are NOT on the map - check first"));
+      var l1 = el("div", "mx-newlist");
+      bells.forEach(function (n) { l1.appendChild(chipFor(n, true)); });
+      host.appendChild(l1);
+    } else {
+      host.appendChild(el("p", "mx-ok", "No alarm named a technique outside the map."));
+    }
+    if (tags.length) {
+      var t = el("button", "iconbtn mx-toggle",
+        (showTags ? "Hide " : "Show ") + tags.length + " Sysmon tags not on the map (sorted by count)");
+      t.type = "button";
+      t.addEventListener("click", function () { showTags = !showTags; newList(); });
+      host.appendChild(t);
+      if (showTags) {
+        host.appendChild(el("p", "mx-note2", "Only Sysmon tags, no alarm. Your Sysmon config labels whole areas of " +
+          "normal Windows behaviour, so big numbers are usually background, not attacks. Use this as a list of " +
+          "areas Sysmon can see - ideas for future tests."));
+        var l2 = el("div", "mx-newlist");
+        tags.forEach(function (n) { l2.appendChild(chipFor(n, false)); });
+        host.appendChild(l2);
+      }
+    }
   }
 
   function loadLive(force) {
