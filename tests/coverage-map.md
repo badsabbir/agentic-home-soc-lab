@@ -86,7 +86,7 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
 5. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
    Small alarm idea: any `Clear-History` or deletion of `ConsoleHost_history.txt`. Rare in normal use.
-7. **Defender's log was not collected** - fixed 2026-12-17 (forwarder + "Defender detected a threat" alarm).
+6. **Defender's log was not collected** - fixed 2026-12-17 (forwarder + "Defender detected a threat" alarm).
    Still to sort out: **5007 x47 Defender settings changes** before test T1562.001.
-8. **Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).
-6. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
+7. **Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).
+8. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
