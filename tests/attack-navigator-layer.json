@@ -310,9 +310,9 @@
   },
   {
    "techniqueID": "T1053.005",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (scheduled task) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1053.005 New scheduled task (Sysmon 11 file in System32\\Tasks + the creating command), built 2026-12-17 after Atomic T1053.005-1. Live: card #36, High/Escalate. 14-day baseline: 1 normal task (OneDrive) + the lab's own SocLab-CalderaAgent.",
    "enabled": true,
    "showSubtechniques": true,
    "metadata": [
@@ -322,7 +322,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     },
     {
      "name": "column",
