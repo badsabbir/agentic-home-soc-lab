@@ -27,9 +27,9 @@ index=suricata event_type=alert NOT alert.signature="SURICATA *"
                    "command-and-control: a machine checking in with a remote controller for orders",
                  match(all_rules,"(?i)exploit|web application attack|privilege gain"),
                    "exploit attempt: something tried to break in",
+                 match(all_rules,"(?i)ET SCAN"), "scan: knocking on doors (ports) to see which are open",
                  match(all_rules,"(?i)User.?Agent|PowerShell|curl|wget|certutil|BITS|python-requests|Go-http-client|Go HTTP|executable download|EXE download|DLL download"),
                    "download: a machine fetched a file with a scripting or command-line tool",
-                 match(all_rules,"(?i)ET SCAN"), "scan: knocking on doors (ports) to see which are open",
                  true(), "other suspicious traffic")
 | eval host=if((like(kind,"command-and-control%") OR like(kind,"download%")) AND match(src_ip,"^192\.168\.50\."), src_name, dest_name)
 | eval looked_at=case(host=src_name AND like(kind,"download%"), "the SOURCE (it is the machine that downloaded)", host=src_name, "the SOURCE (it is the machine taking orders)", true(), "the TARGET")
@@ -78,7 +78,8 @@ Coverage test T1105-29 (PowerShell `iwr` download of tool.txt from kali:8000) se
 Version 2 had no kind for them ("other suspicious traffic") and named the TARGET, so card **#44** said
 "kali scanned win-target" and sent the analyst to kali. Version 3 adds the kind **download** (user-agent /
 PowerShell / curl / wget / certutil / BITS / executable-download rules) and names the SOURCE (the machine that
-downloaded). C2 is still checked first, so the Caldera agent's Go user agent stays command-and-control.
+downloaded). C2 is still checked first (the Caldera agent's Go user agent stays command-and-control), and SCAN before
+download (nmap's "ET SCAN ... User-Agent" rules stay scans).
 
 ## Known weaknesses
 - Encrypted traffic: Suricata sees only names and certificates, not the content.
