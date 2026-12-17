@@ -3,9 +3,12 @@
 **Alert:** `Suricata network alert` (Splunk, every 10 minutes)
 **Fires when:** Suricata, the network sensor on ai-mw, matched one or more known attack patterns in traffic
 between two machines. One alert = one source -> target pair in a 10-minute window.
-**MITRE ATT&CK:** T1046 Network Service Discovery (a scan from inside the network), T1595 Active Scanning
-(a scan from outside), T1190 Exploit Public-Facing Application (exploit rules), T1071 Application Layer
-Protocol (command-and-control rules). Use only the ones that fit the signatures in the facts.
+**MITRE ATT&CK:** pick ONLY the one that fits the facts:
+- **T1046 Network Service Discovery** = a scan where `source` is kali, the admin laptop or another lab machine
+  (INSIDE the network). Never T1595 for these.
+- **T1595 Active Scanning** = a scan where `source` is "OUTSIDE the lab". Only then.
+- **T1071 Application Layer Protocol** (T1071.001 for web/HTTP) = `kind` is command-and-control.
+- **T1190 Exploit Public-Facing Application** = `kind` is exploit attempt.
 
 ## What it means
 

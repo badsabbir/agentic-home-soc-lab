@@ -6,7 +6,7 @@
   "layer": "4.5"
  },
  "domain": "enterprise-attack",
- "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-12). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
+ "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-17). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
  "filters": {
   "platforms": [
    "Windows",
@@ -501,6 +501,25 @@
     {
      "name": "status",
      "value": "not tested"
+    }
+   ]
+  },
+  {
+   "techniqueID": "T1482",
+   "tactic": "discovery",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Part of T1087 discovery burst ('system-network' kind: nltest /dsgetdc). Caldera Discovery from the Demo button, card #27 (2026-12-12). Found by the MITRE live layer (alarm named it, not on the map).",
+   "enabled": true,
+   "showSubtechniques": false,
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Domain Trust Discovery"
+    },
+    {
+     "name": "status",
+     "value": "caught"
     }
    ]
   }
