@@ -83,6 +83,8 @@ ALERT_RULES = {
     "Defender detected a threat": {"playbook": "defender-threat.md", "min_severity": "Medium"},
     # 2026-12-17: coverage tests T1218.011-2 (blocked by Defender) and -9 (allowed) - rundll32 proxy execution
     "T1218.011 Suspicious rundll32": {"playbook": "T1218.011-rundll32.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage test T1070.001 (by hand: wevtutil cl System / Security) - log cleared = hiding tracks
+    "T1070.001 Event log cleared": {"playbook": "T1070.001-log-cleared.md", "min_severity": "High"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
