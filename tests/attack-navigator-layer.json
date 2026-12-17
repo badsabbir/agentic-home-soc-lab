@@ -291,9 +291,9 @@
   },
   {
    "techniqueID": "T1059.003",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (cmd.exe) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1059.003 Batch file from a user folder (cmd.exe runs .bat/.cmd from AppData/Temp/Downloads/...), built 2026-12-17 after Atomic T1059.003-1. Live: card #35. 7-day baseline: only VMware Tools' own scripts (Program Files), left out.",
    "enabled": true,
    "showSubtechniques": true,
    "tactic": "execution",
@@ -304,7 +304,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     }
    ]
   },
