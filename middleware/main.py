@@ -71,6 +71,8 @@ ALERT_RULES = {
     "Suricata network alert": {"playbook": "suricata-network-alert.md", "min_severity": "Medium"},
     # 2026-12-17: coverage test T1047-5 - a program started by the WMI worker (WmiPrvSE.exe)
     "T1047 Program started by WMI": {"playbook": "T1047-wmi-process.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage test T1059.003-1 - cmd.exe runs a .bat/.cmd from a user or temp folder
+    "T1059.003 Batch file from a user folder": {"playbook": "T1059.003-batch-user-folder.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 

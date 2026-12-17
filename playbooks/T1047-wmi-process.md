@@ -10,6 +10,8 @@ WMI is a built-in Windows management system. One of its powers is starting progr
 program's parent is `WmiPrvSE.exe`, not the person's own tool. Attackers use it because it starts programs
 without a window and hides who asked. Commands like `wmic process call create ...`, PowerShell
 `Invoke-WmiMethod` / `Invoke-CimMethod Win32_Process Create`, or remote tools such as wmiexec all end up here.
+Always say in the summary that the program was **started via WMI (parent WmiPrvSE.exe)**. The best first next
+step is triage step 2, **"who asked WMI?"**: the request a moment before the alert.
 
 ## Normal or suspicious?
 
