@@ -373,9 +373,9 @@
   },
   {
    "techniqueID": "T1105",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (tool download) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "2026-12-17: certutil download PREVENTED by Defender + new 'Defender detected a threat' alarm (card #43); PowerShell iwr download (allowed by Defender) caught by Suricata v3 'download' kind (card #45). Gap: HTTPS / internet downloads - only Sysmon sees them, no alarm yet.",
    "enabled": true,
    "showSubtechniques": false,
    "tactic": "command-and-control",
@@ -386,7 +386,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     }
    ]
   },

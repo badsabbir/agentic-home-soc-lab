@@ -53,7 +53,7 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | 5 | T1053.005 Scheduled Task | Persistence / Execution | the classic way to survive a reboot | Sysmon 1 + 11 + 13 (Security 4698 NOT audited) | **new: T1053.005 New scheduled task** | ✅ caught 2026-12-17, card #36. See T1053.005-1 |
 | 6 | T1547.001 Registry Run Keys | Persistence | start at every login | Sysmon 13 (+ 11 for Startup folders) | **new: T1547.001 Run key or Startup entry** | ✅ caught 2026-12-17, card #38 (card #37 = the `earliest=-14d` mistake). See T1547.001-1 |
 | 7 | T1136.001 Create Local Account (+ T1098.007 added to Administrators) | Persistence | a new hidden admin | Security 4720 / 4732 + Sysmon 1 (password visible in the command line) | **new: T1136.001 New account or added to admins** | ✅ caught 2026-12-17, card #42 (before: only discovery cards #39/#40). See T1136.001-8 |
-| 8 | T1105 Ingress Tool Transfer (certutil / PowerShell download) | Command and Control | how attackers bring their tools | Sysmon 1 + 3 | no | ⏳ |
+| 8 | T1105 Ingress Tool Transfer (certutil / PowerShell download) | Command and Control | how attackers bring their tools | Sysmon 1 + 3, Suricata (PowerShell user agent), **Defender log (new)** | **new: Defender detected a threat; Suricata v3 'download'** | ✅ certutil PREVENTED by Defender (card #43), PowerShell download caught by Suricata (card #45). Gap: HTTPS/internet downloads. See T1105-7-and-29 |
 | 9 | T1218.011 Rundll32 | Defense Evasion | a Windows program abused to run code | Sysmon 1 / 7 | no | ⏳ |
 | 10 | T1070.001 Clear Windows Event Logs | Defense Evasion | hiding tracks - always serious | Security 1102, System 104 | no | ⏳ |
 | 11 | T1562.001 Disable or Modify Tools (Defender) | Defense Evasion | switching off the antivirus | Sysmon 1 / 13; Defender's own log is NOT collected yet | no | ⏳ |
@@ -86,4 +86,7 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
 5. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
    Small alarm idea: any `Clear-History` or deletion of `ConsoleHost_history.txt`. Rare in normal use.
+7. **Defender's log was not collected** - fixed 2026-12-17 (forwarder + "Defender detected a threat" alarm).
+   Still to sort out: **5007 x47 Defender settings changes** before test T1562.001.
+8. **Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).
 6. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
