@@ -51,7 +51,7 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | 3 | T1047 Windows Management Instrumentation | Execution | runs programs without a visible window | Sysmon 1 (notepad.exe with parent WmiPrvSE.exe) | **new: T1047 Program started by WMI** | ✅ caught 2026-12-17, card #34. See T1047-5 |
 | 4 | T1059.003 Windows Command Shell | Execution | most attacks touch cmd.exe | Sysmon 1 + 11 (.bat dropped in Temp, then run) | **new: T1059.003 Batch file from a user folder** | ✅ caught 2026-12-17, card #35. See T1059.003-1 |
 | 5 | T1053.005 Scheduled Task | Persistence / Execution | the classic way to survive a reboot | Sysmon 1 + 11 + 13 (Security 4698 NOT audited) | **new: T1053.005 New scheduled task** | ✅ caught 2026-12-17, card #36. See T1053.005-1 |
-| 6 | T1547.001 Registry Run Keys | Persistence | start at every login | Sysmon 13 | no | ⏳ |
+| 6 | T1547.001 Registry Run Keys | Persistence | start at every login | Sysmon 13 (+ 11 for Startup folders) | **new: T1547.001 Run key or Startup entry** | ✅ caught 2026-12-17, card #38 (card #37 = the `earliest=-14d` mistake). See T1547.001-1 |
 | 7 | T1136.001 Create Local Account | Persistence | a new hidden admin | Security 4720, Sysmon 1 | no | ⏳ |
 | 8 | T1105 Ingress Tool Transfer (certutil / PowerShell download) | Command and Control | how attackers bring their tools | Sysmon 1 + 3 | no | ⏳ |
 | 9 | T1218.011 Rundll32 | Defense Evasion | a Windows program abused to run code | Sysmon 1 / 7 | no | ⏳ |
