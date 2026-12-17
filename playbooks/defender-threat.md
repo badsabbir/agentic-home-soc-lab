@@ -12,9 +12,10 @@ Defender is the antivirus built into Windows. When it stops something, the attac
 - but someone or something **tried**. In the summary, always give the threat name (`threats`), what Defender did
 (`what_defender_did`) and WHERE it was found (`where`: a file path, or `CmdLine:_...` = the command that was
 blocked). If `what_defender_did` contains "FAILED", say so first: the threat may still be active.
-**If `where` is a command line, the summary MUST say what the command tried to do in plain words and name any
-address in it** - for example: "Defender blocked a certutil command that tried to download tool.txt from
-192.168.50.50 (kali)".
+**If `where` is a command line, describe ONLY what that command literally shows:** name the program it runs
+first (e.g. rundll32, certutil, powershell, cmd) and what it does in plain words. Mention an address ONLY if
+one is written in the command (http://..., an IP). Never invent a download, an address or a file that is not
+in the text. If you cannot tell what it does, write the program name and "the full command is in the facts".
 
 ## Reading the facts
 
