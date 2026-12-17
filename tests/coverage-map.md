@@ -84,6 +84,6 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    `Get-Service SplunkForwarder` from sshd.exe) trips T1087 v2. Not excluded: attackers use SSH too.
 4. **siem disk before the next test night:** 8.8 GB free, only ~3.8 GB above the 5 GB where Splunk stops
    indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
-6. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
+5. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
    Small alarm idea: any `Clear-History` or deletion of `ConsoleHost_history.txt`. Rare in normal use.
-5. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
+6. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
