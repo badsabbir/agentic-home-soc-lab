@@ -75,6 +75,8 @@ ALERT_RULES = {
     "T1059.003 Batch file from a user folder": {"playbook": "T1059.003-batch-user-folder.md", "min_severity": "Medium"},
     # 2026-12-17: coverage test T1053.005-1 - a new task file in System32\Tasks (persistence)
     "T1053.005 New scheduled task": {"playbook": "T1053.005-scheduled-task.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage test T1547.001-1 - Run / RunOnce key or Startup folder entry (persistence)
+    "T1547.001 Run key or Startup entry": {"playbook": "T1547.001-run-key.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
