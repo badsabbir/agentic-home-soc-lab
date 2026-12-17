@@ -354,9 +354,9 @@
   },
   {
    "techniqueID": "T1136.001",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (new local account) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1136.001 New account or added to admins (Security 4720 / 4732 into Administrators, RDP, WinRM, Backup Operators), built 2026-12-17 after Atomic T1136.001-8. Live: card #42 High/Escalate, named correctly. Before it, only discovery alarms fired (#39/#40). 30-day baseline: silent except lab set-up day.",
    "enabled": true,
    "showSubtechniques": true,
    "tactic": "persistence",
@@ -367,7 +367,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     }
    ]
   },
@@ -539,6 +539,25 @@
     {
      "name": "status",
      "value": "seen"
+    }
+   ]
+  },
+  {
+   "techniqueID": "T1098.007",
+   "tactic": "persistence",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "Adding an account to Administrators / remote-access groups - Security 4732, part of the T1136.001 alarm (card #42, 2026-12-17).",
+   "enabled": true,
+   "showSubtechniques": true,
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Account Manipulation: Additional Local or Domain Groups"
+    },
+    {
+     "name": "status",
+     "value": "caught"
     }
    ]
   }
