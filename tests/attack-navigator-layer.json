@@ -411,9 +411,9 @@
   },
   {
    "techniqueID": "T1070.001",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (clear event logs) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "T1070.001 Event log cleared (Security 1102 / System 104), built 2026-12-17 after a by-hand test (wevtutil cl System / Security - Atomic files missing). Live: card #48 High/Escalate. 30-day baseline: never cleared. Splunk keeps the wiped lines.",
    "enabled": true,
    "showSubtechniques": true,
    "tactic": "defense-evasion",
@@ -424,7 +424,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     }
    ]
   },
