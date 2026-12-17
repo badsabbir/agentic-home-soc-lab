@@ -81,6 +81,8 @@ ALERT_RULES = {
     "T1136.001 New account or added to admins": {"playbook": "T1136.001-new-account.md", "min_severity": "Medium"},
     # 2026-12-17: coverage test T1105-7 - Defender blocked certutil and the SOC could not see it
     "Defender detected a threat": {"playbook": "defender-threat.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage tests T1218.011-2 (blocked by Defender) and -9 (allowed) - rundll32 proxy execution
+    "T1218.011 Suspicious rundll32": {"playbook": "T1218.011-rundll32.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
