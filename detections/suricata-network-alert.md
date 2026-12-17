@@ -27,10 +27,12 @@ index=suricata event_type=alert NOT alert.signature="SURICATA *"
                    "command-and-control: a machine checking in with a remote controller for orders",
                  match(all_rules,"(?i)exploit|web application attack|privilege gain"),
                    "exploit attempt: something tried to break in",
+                 match(all_rules,"(?i)User.?Agent|PowerShell|curl|wget|certutil|BITS|python-requests|Go-http-client|Go HTTP|executable download|EXE download|DLL download"),
+                   "download: a machine fetched a file with a scripting or command-line tool",
                  match(all_rules,"(?i)ET SCAN"), "scan: knocking on doors (ports) to see which are open",
                  true(), "other suspicious traffic")
-| eval host=if(like(kind,"command-and-control%") AND match(src_ip,"^192\.168\.50\."), src_name, dest_name)
-| eval looked_at=if(host=src_name, "the SOURCE (it is the machine taking orders)", "the TARGET")
+| eval host=if((like(kind,"command-and-control%") OR like(kind,"download%")) AND match(src_ip,"^192\.168\.50\."), src_name, dest_name)
+| eval looked_at=case(host=src_name AND like(kind,"download%"), "the SOURCE (it is the machine that downloaded)", host=src_name, "the SOURCE (it is the machine taking orders)", true(), "the TARGET")
 | eval source=case(src_ip="192.168.50.50","kali (lab attack machine)", src_ip="192.168.50.1","admin laptop",
                    match(src_ip,"^192\.168\.50\."),"another lab machine", true(),"OUTSIDE the lab")
 | eval sends_sysmon=if(host="win-target","yes","no - only win-target sends Sysmon logs; use Suricata data")
@@ -69,6 +71,14 @@ Cards #26 and #29 (Caldera's Sandcat agent on win-target checking in with Calder
 3. the next step said to check **Sysmon on 192.168.50.50** - kali sends no Sysmon logs.
 Version 2 adds `kind`, `src_name`/`dest_name`, `looked_at` and `sends_sysmon`, and picks `host` by kind.
 The throttle stays on `src_ip,dest_ip`. The playbook got a matching command-and-control section.
+
+## 2026-12-17: version 3 - a "download" kind
+Coverage test T1105-29 (PowerShell `iwr` download of tool.txt from kali:8000) set off two Suricata rules,
+"ET INFO Observed WindowsPowerShell/5.1 User Agent Usage" and "ET INFO Windows Powershell User-Agent Usage".
+Version 2 had no kind for them ("other suspicious traffic") and named the TARGET, so card **#44** said
+"kali scanned win-target" and sent the analyst to kali. Version 3 adds the kind **download** (user-agent /
+PowerShell / curl / wget / certutil / BITS / executable-download rules) and names the SOURCE (the machine that
+downloaded). C2 is still checked first, so the Caldera agent's Go user agent stays command-and-control.
 
 ## Known weaknesses
 - Encrypted traffic: Suricata sees only names and certificates, not the content.

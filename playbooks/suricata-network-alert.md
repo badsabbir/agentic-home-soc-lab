@@ -21,13 +21,30 @@ fired (`signatures`), their kind (`categories`), the source and the target, and 
 
 ## Read these facts first (version 2, 2026-12-12)
 
-- `kind` says in plain words WHAT fired. **Use its words.** Never call command-and-control traffic a
-  "scan", and never call a scan a break-in.
+- `kind` says in plain words WHAT fired. **Use its words.** Write "scan" ONLY when `kind` starts with
+  "scan". Never call command-and-control or a download a scan, and never call a scan a break-in.
+- **Direction matters:** `src_name` -> `dest_name`. Write it the right way round: for a download, the SOURCE
+  downloaded FROM the target (e.g. "win-target downloaded /tool.txt from kali with PowerShell").
 - `host` is the machine to LOOK AT and `looked_at` says whether that is the source or the target.
   For command-and-control from a lab machine, `host` is the **SOURCE**: the machine taking orders.
 - `src_name` and `dest_name` give both machines' lab names. Use them instead of bare IPs.
 - `sends_sysmon`: only win-target sends Sysmon logs. If it says "no", do NOT suggest a Sysmon search on
   that machine; use the Suricata searches instead.
+
+## Download: a machine fetched a file with a scripting tool
+
+`kind` = download: rules about PowerShell, curl, wget, certutil or BITS user agents, or executable downloads.
+Real browsers never call themselves "WindowsPowerShell" - a script or a person at a command line fetched a
+file. After a break-in this is how attackers bring their tools (MITRE T1105 Ingress Tool Transfer).
+- `host` is the SOURCE: the machine that downloaded. Look there: Sysmon 1 for the command (iwr,
+  Invoke-WebRequest, DownloadFile, curl, bitsadmin) and its parent; Sysmon 11 for the file it wrote.
+  ```spl
+  index=sysmon host="<host>" EventCode=1 earliest=-30m (CommandLine="*iwr*" OR CommandLine="*WebRequest*" OR CommandLine="*Download*" OR CommandLine="*curl*" OR CommandLine="*bitsadmin*")
+  | table _time, User, ParentImage, CommandLine
+  ```
+- In this lab, a download FROM kali (192.168.50.50) is the lab attack machine serving tools.
+- **Severity: Medium** by default; **High** if the file is an executable / script, comes from OUTSIDE the lab,
+  or other alerts hit the host. **MITRE: T1105.**
 
 ## Command-and-control (C2): a machine checking in for orders
 
