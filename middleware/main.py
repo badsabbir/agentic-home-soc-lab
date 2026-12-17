@@ -77,6 +77,8 @@ ALERT_RULES = {
     "T1053.005 New scheduled task": {"playbook": "T1053.005-scheduled-task.md", "min_severity": "Medium"},
     # 2026-12-17: coverage test T1547.001-1 - Run / RunOnce key or Startup folder entry (persistence)
     "T1547.001 Run key or Startup entry": {"playbook": "T1547.001-run-key.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage test T1136.001-8 - new local account / added to Administrators (Security 4720/4732)
+    "T1136.001 New account or added to admins": {"playbook": "T1136.001-new-account.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
