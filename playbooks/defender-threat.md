@@ -12,6 +12,9 @@ Defender is the antivirus built into Windows. When it stops something, the attac
 - but someone or something **tried**. In the summary, always give the threat name (`threats`), what Defender did
 (`what_defender_did`) and WHERE it was found (`where`: a file path, or `CmdLine:_...` = the command that was
 blocked). If `what_defender_did` contains "FAILED", say so first: the threat may still be active.
+**If `where` is a command line, the summary MUST say what the command tried to do in plain words and name any
+address in it** - for example: "Defender blocked a certutil command that tried to download tool.txt from
+192.168.50.50 (kali)".
 
 ## Reading the facts
 
