@@ -392,9 +392,9 @@
   },
   {
    "techniqueID": "T1218.011",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (rundll32) - in tests/coverage-map.md 'To test'.",
+   "color": "#2ea043",
+   "score": 3,
+   "comment": "2026-12-17: script trick (vbscript/mshtml) PREVENTED by Defender as Trojan:Win32/Powessere.G + Defender alarm (card #46); pcwutl LaunchApplication (allowed) caught by the new T1218.011 Suspicious rundll32 alarm (card #47). 14-day baseline: all normal rundll32 from svchost.",
    "enabled": true,
    "showSubtechniques": true,
    "tactic": "defense-evasion",
@@ -405,7 +405,7 @@
     },
     {
      "name": "status",
-     "value": "not tested"
+     "value": "caught"
     }
    ]
   },
