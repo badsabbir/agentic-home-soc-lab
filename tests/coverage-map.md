@@ -38,6 +38,7 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | T1071.001 Web Protocols (command-and-control) | Command and Control | Caldera agent via the SOC Console Demo button (2026-12-12, re-checked 2026-12-17) | Suricata (ET MALWARE Golang/Sandcat) | Suricata network alert v2 | ✅ cards #26 #29; **v2 live check 2026-12-17: card #31 'on win-target', command-and-control, next step on win-target** |
 | T1057 / T1135 / T1016 / T1518.001 / T1069.001 discovery via PowerShell | Discovery | Caldera Discovery from the Demo button (2026-12-12) | Sysmon 1 | T1087 discovery burst v3 | ✅ card #27, 5 kinds, correct time + labadmin |
 | T1482 Domain Trust Discovery (`nltest /dsgetdc`) | Discovery | Caldera Discovery from the Demo button (2026-12-12) | Sysmon 1 | T1087 discovery burst v3 | ✅ card #27 - found by the MITRE live layer (an alarm named it, it was not on the map) |
+| T1070.003 Clear Command History (`Clear-History`) | Defense Evasion | Caldera's automatic bootstrap step on every new agent (2026-12-17 02:44:56) | Sysmon 1 | - | 🟡 seen, no alarm. Candidate for a new alarm (PowerShell `Clear-History` / deleting ConsoleHost_history.txt) |
 | T1018 Remote System Discovery | Discovery | Caldera Discovery step (2026-12-12) | - | - | ⏳ the step FAILED: no domain controller yet. Re-test after Active Directory |
 | T1047 WMI (`wmic useraccount`) | Execution | seen during T1033-1 (2026-11-23) | - | - | ❌ then; **re-checked 2026-12-11 with T1082-27: WMIC.exe IS recorded now** (10 events, tag T1047). The November miss is unexplained (forwarder problem?) |
 | T1082-27 System Information Discovery with WMIC (Aurora Stealer pattern) | Discovery | Atomic T1082-27 (2026-12-11) | Sysmon 1 (WMIC.exe x10) | - | 🟡 seen, no alert. See T1082-27. **Alert added 2026-12-11 (T1087 v2): 13 commands in 10 min -> fires on the recorded data. Live re-test pending** |
@@ -83,4 +84,6 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    `Get-Service SplunkForwarder` from sshd.exe) trips T1087 v2. Not excluded: attackers use SSH too.
 4. **siem disk before the next test night:** 8.8 GB free, only ~3.8 GB above the 5 GB where Splunk stops
    indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
+6. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
+   Small alarm idea: any `Clear-History` or deletion of `ConsoleHost_history.txt`. Rare in normal use.
 5. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.

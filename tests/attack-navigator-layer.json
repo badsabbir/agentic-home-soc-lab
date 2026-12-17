@@ -522,6 +522,25 @@
      "value": "caught"
     }
    ]
+  },
+  {
+   "techniqueID": "T1070.003",
+   "tactic": "defense-evasion",
+   "color": "#d29922",
+   "score": 2,
+   "comment": "Caldera's automatic first step on every new agent: powershell -C Clear-History;Clear (seen 2026-12-07 and 2026-12-17 02:44:56, parent C:\\CalderaAgent\\splunkd.exe). Recorded by Sysmon 1, no alarm of its own - candidate for a new alarm.",
+   "enabled": true,
+   "showSubtechniques": true,
+   "metadata": [
+    {
+     "name": "name",
+     "value": "Indicator Removal: Clear Command History"
+    },
+    {
+     "name": "status",
+     "value": "seen"
+    }
+   ]
   }
  ],
  "gradient": {
