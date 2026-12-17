@@ -69,6 +69,8 @@ ALERT_RULES = {
     "T1036.005 Masquerading splunkd.exe (wrong path)": {"playbook": "T1036.005-masquerading.md", "min_severity": "High"},
     # Phase 8: Suricata (network camera on ai-mw), one alert per source -> target pair
     "Suricata network alert": {"playbook": "suricata-network-alert.md", "min_severity": "Medium"},
+    # 2026-12-17: coverage test T1047-5 - a program started by the WMI worker (WmiPrvSE.exe)
+    "T1047 Program started by WMI": {"playbook": "T1047-wmi-process.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
