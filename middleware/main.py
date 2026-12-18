@@ -91,6 +91,8 @@ ALERT_RULES = {
     "T1110.001 Password guessing": {"playbook": "T1110.001-password-guessing.md", "min_severity": "High"},
     # 2026-12-18: coverage test T1490 (Atomic test 1) - vssadmin/wmic/wbadmin/bcdedit backup destruction
     "T1490 Inhibit system recovery": {"playbook": "T1490-inhibit-system-recovery.md", "min_severity": "High"},
+    # 2026-12-18: gap 5 of the coverage map - Clear-History / history file / HistorySaveStyle (Caldera does it every time)
+    "T1070.003 PowerShell history cleared": {"playbook": "T1070.003-history-cleared.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
