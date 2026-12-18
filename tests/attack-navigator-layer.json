@@ -451,7 +451,7 @@
       "techniqueID": "T1003.001",
       "color": "#2ea043",
       "score": 3,
-      "comment": "T1003.001 LSASS dump via comsvcs.dll. Defender blocked and removed it; caught by the Defender alarm, card #49. Parent process not confirmed (Sysmon 1 not in Splunk).",
+      "comment": "T1003.001 LSASS dump via comsvcs.dll. Defender blocked and removed it; caught by the Defender alarm, card #49. Parent process not recoverable from Sysmon (process logging verified working 2026-12-18).",
       "enabled": true,
       "showSubtechniques": true,
       "tactic": "credential-access",
