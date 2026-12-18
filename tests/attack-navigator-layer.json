@@ -1,595 +1,595 @@
 {
- "name": "Agentic Home SOC Lab - detection coverage",
- "versions": {
-  "attack": "16",
-  "navigator": "5.1.0",
-  "layer": "4.5"
- },
- "domain": "enterprise-attack",
- "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-17). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
- "filters": {
-  "platforms": [
-   "Windows",
-   "Linux",
-   "Network"
-  ]
- },
- "sorting": 3,
- "hideDisabled": false,
- "layout": {
-  "layout": "side",
-  "showName": true,
-  "showID": true,
-  "aggregateFunction": "max"
- },
- "techniques": [
-  {
-   "techniqueID": "T1033",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1033 Account discovery burst. Atomic T1033-1 (2026-11-23).",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "System Owner/User Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
+  "name": "Agentic Home SOC Lab - detection coverage",
+  "versions": {
+    "attack": "16",
+    "navigator": "5.1.0",
+    "layer": "4.5"
   },
-  {
-   "techniqueID": "T1087.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1087 discovery burst v3 (users/groups/credentials kinds). Live: Atomic T1087.001-8, card #24 (2026-12-12).",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Account Discovery: Local Account"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
+  "domain": "enterprise-attack",
+  "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-17). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
+  "filters": {
+    "platforms": [
+      "Windows",
+      "Linux",
+      "Network"
+    ]
   },
-  {
-   "techniqueID": "T1069.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('groups' kind, net localgroup). Live card #24; Caldera Discovery step 2026-12-12.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Permission Groups Discovery: Local Groups"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
+  "sorting": 3,
+  "hideDisabled": false,
+  "layout": {
+    "layout": "side",
+    "showName": true,
+    "showID": true,
+    "aggregateFunction": "max"
   },
-  {
-   "techniqueID": "T1057",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('processes'). Caldera Discovery, card #27 (2026-12-12).",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
+  "techniques": [
     {
-     "name": "name",
-     "value": "Process Discovery"
+      "techniqueID": "T1033",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1033 Account discovery burst. Atomic T1033-1 (2026-11-23).",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "System Owner/User Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
     },
     {
-     "name": "status",
-     "value": "caught"
+      "techniqueID": "T1087.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1087 discovery burst v3 (users/groups/credentials kinds). Live: Atomic T1087.001-8, card #24 (2026-12-12).",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Account Discovery: Local Account"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1069.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('groups' kind, net localgroup). Live card #24; Caldera Discovery step 2026-12-12.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Permission Groups Discovery: Local Groups"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1057",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('processes'). Caldera Discovery, card #27 (2026-12-12).",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Process Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1135",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('shares'). Caldera Discovery, card #27.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Network Share Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1016",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('system-network'). Caldera Discovery, card #27.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "System Network Configuration Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1518.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('security-tools', added 2026-12-11). Caldera antivirus check, card #27.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Software Discovery: Security Software Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1046",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Suricata network alert. nmap from kali (2026-12-10).",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Network Service Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1059.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1059.001 Encoded PowerShell. Atomic T1059.001-17.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "execution",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Command and Scripting Interpreter: PowerShell"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1036.005",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1036.005 Masquerading (fake splunkd.exe in C:\\CalderaAgent). Caldera agent / Demo button, cards #25 #28.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "defense-evasion",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Masquerading: Match Legitimate Name or Location"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1071.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Suricata network alert v2: ET MALWARE Golang/Sandcat (Caldera agent -> kali:8888). Cards #26 #29 (2026-12-12).",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "command-and-control",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Application Layer Protocol: Web Protocols"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1082",
+      "color": "#d29922",
+      "score": 2,
+      "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "System Information Discovery"
+        },
+        {
+          "name": "status",
+          "value": "seen"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1047",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1047 Program started by WMI (WmiPrvSE.exe parent), built 2026-12-17 after Atomic T1047-5. Live: card #34. 7-day baseline: zero false alarms. Earlier WMIC queries (T1082-27) are recorded too.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "execution",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Windows Management Instrumentation"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1018",
+      "color": "#6e7681",
+      "score": 0,
+      "comment": "Caldera Discovery tried it (2026-12-12) and it FAILED: no domain controller yet. Re-test after the Active Directory phase.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "discovery",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Remote System Discovery"
+        },
+        {
+          "name": "status",
+          "value": "could not run"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1059.003",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1059.003 Batch file from a user folder (cmd.exe runs .bat/.cmd from AppData/Temp/Downloads/...), built 2026-12-17 after Atomic T1059.003-1. Live: card #35. 7-day baseline: only VMware Tools' own scripts (Program Files), left out.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "execution",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Command and Scripting Interpreter: Windows Command Shell"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1053.005",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1053.005 New scheduled task (Sysmon 11 file in System32\\Tasks + the creating command), built 2026-12-17 after Atomic T1053.005-1. Live: card #36, High/Escalate. 14-day baseline: 1 normal task (OneDrive) + the lab's own SocLab-CalderaAgent.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Scheduled Task/Job: Scheduled Task"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        },
+        {
+          "name": "column",
+          "value": "persistence"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1547.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1547.001 Run key or Startup entry (Sysmon 13 Run/RunOnce + Sysmon 11 Startup folders; Program Files writers left out), built 2026-12-17 after Atomic T1547.001-1. Live: card #38 High/Escalate. 14-day baseline: Edge x18 (excluded), OneDrive clean-up x2 (kept, normal).",
+      "enabled": true,
+      "showSubtechniques": true,
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        },
+        {
+          "name": "column",
+          "value": "persistence"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1136.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1136.001 New account or added to admins (Security 4720 / 4732 into Administrators, RDP, WinRM, Backup Operators), built 2026-12-17 after Atomic T1136.001-8. Live: card #42 High/Escalate, named correctly. Before it, only discovery alarms fired (#39/#40). 30-day baseline: silent except lab set-up day.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "persistence",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Create Account: Local Account"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1105",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "2026-12-17: certutil download PREVENTED by Defender + new 'Defender detected a threat' alarm (card #43); PowerShell iwr download (allowed by Defender) caught by Suricata v3 'download' kind (card #45). Gap: HTTPS / internet downloads - only Sysmon sees them, no alarm yet.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "command-and-control",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Ingress Tool Transfer"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1218.011",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "2026-12-17: script trick (vbscript/mshtml) PREVENTED by Defender as Trojan:Win32/Powessere.G + Defender alarm (card #46); pcwutl LaunchApplication (allowed) caught by the new T1218.011 Suspicious rundll32 alarm (card #47). 14-day baseline: all normal rundll32 from svchost.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "defense-evasion",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "System Binary Proxy Execution: Rundll32"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1070.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1070.001 Event log cleared (Security 1102 / System 104), built 2026-12-17 after a by-hand test (wevtutil cl System / Security - Atomic files missing). Live: card #48 High/Escalate. 30-day baseline: never cleared. Splunk keeps the wiped lines.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "defense-evasion",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Indicator Removal: Clear Windows Event Logs"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1562.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1562.001 Defender protection switched off. Set-MpPreference blocked by Tamper Protection (5013), caught 2026-12-18, card #50.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "defense-evasion",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Impair Defenses: Disable or Modify Tools"
+        },
+        {
+          "name": "status",
+          "value": "not tested"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1003.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1003.001 LSASS dump via comsvcs.dll. Defender blocked and removed it; caught by the Defender alarm, card #49. Parent process not confirmed (Sysmon 1 not in Splunk).",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "credential-access",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "OS Credential Dumping: LSASS Memory"
+        },
+        {
+          "name": "status",
+          "value": "not tested"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1110.001",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1110.001 Password guessing (SMB via NetExec). Security 4625 burst + 4740 lockout, caught 2026-12-18, card #53.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "tactic": "credential-access",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Brute Force: Password Guessing"
+        },
+        {
+          "name": "status",
+          "value": "not tested"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1490",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1490 Inhibit system recovery (vssadmin delete shadows, Atomic test 1). Sysmon 1, caught 2026-12-18, card #54.",
+      "enabled": true,
+      "showSubtechniques": false,
+      "tactic": "impact",
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Inhibit System Recovery"
+        },
+        {
+          "name": "status",
+          "value": "not tested"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1482",
+      "tactic": "discovery",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Part of T1087 discovery burst ('system-network' kind: nltest /dsgetdc). Caldera Discovery from the Demo button, card #27 (2026-12-12). Found by the MITRE live layer (alarm named it, not on the map).",
+      "enabled": true,
+      "showSubtechniques": false,
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Domain Trust Discovery"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1070.003",
+      "tactic": "defense-evasion",
+      "color": "#d29922",
+      "score": 2,
+      "comment": "Caldera's automatic first step on every new agent: powershell -C Clear-History;Clear (seen 2026-12-07 and 2026-12-17 02:44:56, parent C:\\CalderaAgent\\splunkd.exe). Recorded by Sysmon 1, no alarm of its own - candidate for a new alarm.",
+      "enabled": true,
+      "showSubtechniques": true,
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Indicator Removal: Clear Command History"
+        },
+        {
+          "name": "status",
+          "value": "seen"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1098.007",
+      "tactic": "persistence",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Adding an account to Administrators / remote-access groups - Security 4732, part of the T1136.001 alarm (card #42, 2026-12-17).",
+      "enabled": true,
+      "showSubtechniques": true,
+      "metadata": [
+        {
+          "name": "name",
+          "value": "Account Manipulation: Additional Local or Domain Groups"
+        },
+        {
+          "name": "status",
+          "value": "caught"
+        }
+      ]
     }
-   ]
-  },
-  {
-   "techniqueID": "T1135",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('shares'). Caldera Discovery, card #27.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Network Share Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1016",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('system-network'). Caldera Discovery, card #27.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "System Network Configuration Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1518.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('security-tools', added 2026-12-11). Caldera antivirus check, card #27.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Software Discovery: Security Software Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1046",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Suricata network alert. nmap from kali (2026-12-10).",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Network Service Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1059.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1059.001 Encoded PowerShell. Atomic T1059.001-17.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "execution",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Command and Scripting Interpreter: PowerShell"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1036.005",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1036.005 Masquerading (fake splunkd.exe in C:\\CalderaAgent). Caldera agent / Demo button, cards #25 #28.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "defense-evasion",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Masquerading: Match Legitimate Name or Location"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1071.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Suricata network alert v2: ET MALWARE Golang/Sandcat (Caldera agent -> kali:8888). Cards #26 #29 (2026-12-12).",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "command-and-control",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Application Layer Protocol: Web Protocols"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1082",
-   "color": "#d29922",
-   "score": 2,
-   "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "System Information Discovery"
-    },
-    {
-     "name": "status",
-     "value": "seen"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1047",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1047 Program started by WMI (WmiPrvSE.exe parent), built 2026-12-17 after Atomic T1047-5. Live: card #34. 7-day baseline: zero false alarms. Earlier WMIC queries (T1082-27) are recorded too.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "execution",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Windows Management Instrumentation"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1018",
-   "color": "#6e7681",
-   "score": 0,
-   "comment": "Caldera Discovery tried it (2026-12-12) and it FAILED: no domain controller yet. Re-test after the Active Directory phase.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "discovery",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Remote System Discovery"
-    },
-    {
-     "name": "status",
-     "value": "could not run"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1059.003",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1059.003 Batch file from a user folder (cmd.exe runs .bat/.cmd from AppData/Temp/Downloads/...), built 2026-12-17 after Atomic T1059.003-1. Live: card #35. 7-day baseline: only VMware Tools' own scripts (Program Files), left out.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "execution",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Command and Scripting Interpreter: Windows Command Shell"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1053.005",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1053.005 New scheduled task (Sysmon 11 file in System32\\Tasks + the creating command), built 2026-12-17 after Atomic T1053.005-1. Live: card #36, High/Escalate. 14-day baseline: 1 normal task (OneDrive) + the lab's own SocLab-CalderaAgent.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Scheduled Task/Job: Scheduled Task"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    },
-    {
-     "name": "column",
-     "value": "persistence"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1547.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1547.001 Run key or Startup entry (Sysmon 13 Run/RunOnce + Sysmon 11 Startup folders; Program Files writers left out), built 2026-12-17 after Atomic T1547.001-1. Live: card #38 High/Escalate. 14-day baseline: Edge x18 (excluded), OneDrive clean-up x2 (kept, normal).",
-   "enabled": true,
-   "showSubtechniques": true,
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    },
-    {
-     "name": "column",
-     "value": "persistence"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1136.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1136.001 New account or added to admins (Security 4720 / 4732 into Administrators, RDP, WinRM, Backup Operators), built 2026-12-17 after Atomic T1136.001-8. Live: card #42 High/Escalate, named correctly. Before it, only discovery alarms fired (#39/#40). 30-day baseline: silent except lab set-up day.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "persistence",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Create Account: Local Account"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1105",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "2026-12-17: certutil download PREVENTED by Defender + new 'Defender detected a threat' alarm (card #43); PowerShell iwr download (allowed by Defender) caught by Suricata v3 'download' kind (card #45). Gap: HTTPS / internet downloads - only Sysmon sees them, no alarm yet.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "command-and-control",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Ingress Tool Transfer"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1218.011",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "2026-12-17: script trick (vbscript/mshtml) PREVENTED by Defender as Trojan:Win32/Powessere.G + Defender alarm (card #46); pcwutl LaunchApplication (allowed) caught by the new T1218.011 Suspicious rundll32 alarm (card #47). 14-day baseline: all normal rundll32 from svchost.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "defense-evasion",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "System Binary Proxy Execution: Rundll32"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1070.001",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "T1070.001 Event log cleared (Security 1102 / System 104), built 2026-12-17 after a by-hand test (wevtutil cl System / Security - Atomic files missing). Live: card #48 High/Escalate. 30-day baseline: never cleared. Splunk keeps the wiped lines.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "defense-evasion",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Indicator Removal: Clear Windows Event Logs"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1562.001",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (disable Defender (Defender log not collected yet)) - in tests/coverage-map.md 'To test'.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "defense-evasion",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Impair Defenses: Disable or Modify Tools"
-    },
-    {
-     "name": "status",
-     "value": "not tested"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1003.001",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (LSASS dump) - in tests/coverage-map.md 'To test'.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "credential-access",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "OS Credential Dumping: LSASS Memory"
-    },
-    {
-     "name": "status",
-     "value": "not tested"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1110.001",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (password guessing from kali) - in tests/coverage-map.md 'To test'.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "tactic": "credential-access",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Brute Force: Password Guessing"
-    },
-    {
-     "name": "status",
-     "value": "not tested"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1490",
-   "color": "#30363d",
-   "score": 0,
-   "comment": "Not tested yet (vssadmin delete shadows) - in tests/coverage-map.md 'To test'.",
-   "enabled": true,
-   "showSubtechniques": false,
-   "tactic": "impact",
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Inhibit System Recovery"
-    },
-    {
-     "name": "status",
-     "value": "not tested"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1482",
-   "tactic": "discovery",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Part of T1087 discovery burst ('system-network' kind: nltest /dsgetdc). Caldera Discovery from the Demo button, card #27 (2026-12-12). Found by the MITRE live layer (alarm named it, not on the map).",
-   "enabled": true,
-   "showSubtechniques": false,
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Domain Trust Discovery"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1070.003",
-   "tactic": "defense-evasion",
-   "color": "#d29922",
-   "score": 2,
-   "comment": "Caldera's automatic first step on every new agent: powershell -C Clear-History;Clear (seen 2026-12-07 and 2026-12-17 02:44:56, parent C:\\CalderaAgent\\splunkd.exe). Recorded by Sysmon 1, no alarm of its own - candidate for a new alarm.",
-   "enabled": true,
-   "showSubtechniques": true,
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Indicator Removal: Clear Command History"
-    },
-    {
-     "name": "status",
-     "value": "seen"
-    }
-   ]
-  },
-  {
-   "techniqueID": "T1098.007",
-   "tactic": "persistence",
-   "color": "#2ea043",
-   "score": 3,
-   "comment": "Adding an account to Administrators / remote-access groups - Security 4732, part of the T1136.001 alarm (card #42, 2026-12-17).",
-   "enabled": true,
-   "showSubtechniques": true,
-   "metadata": [
-    {
-     "name": "name",
-     "value": "Account Manipulation: Additional Local or Domain Groups"
-    },
-    {
-     "name": "status",
-     "value": "caught"
-    }
-   ]
-  }
- ],
- "gradient": {
-  "colors": [
-   "#30363d",
-   "#2ea043"
   ],
-  "minValue": 0,
-  "maxValue": 3
- },
- "legendItems": [
-  {
-   "label": "Caught: alarm -> Discord",
-   "color": "#2ea043"
+  "gradient": {
+    "colors": [
+      "#30363d",
+      "#2ea043"
+    ],
+    "minValue": 0,
+    "maxValue": 3
   },
-  {
-   "label": "Seen in logs, no alarm",
-   "color": "#d29922"
-  },
-  {
-   "label": "Tried, could not run (no AD yet)",
-   "color": "#6e7681"
-  },
-  {
-   "label": "Not tested yet",
-   "color": "#30363d"
-  }
- ],
- "showTacticRowBackground": true,
- "tacticRowBackground": "#0d1f1d",
- "selectTechniquesAcrossTactics": true,
- "selectSubtechniquesWithParent": false
+  "legendItems": [
+    {
+      "label": "Caught: alarm -> Discord",
+      "color": "#2ea043"
+    },
+    {
+      "label": "Seen in logs, no alarm",
+      "color": "#d29922"
+    },
+    {
+      "label": "Tried, could not run (no AD yet)",
+      "color": "#6e7681"
+    },
+    {
+      "label": "Not tested yet",
+      "color": "#30363d"
+    }
+  ],
+  "showTacticRowBackground": true,
+  "tacticRowBackground": "#0d1f1d",
+  "selectTechniquesAcrossTactics": true,
+  "selectSubtechniquesWithParent": false
 }
