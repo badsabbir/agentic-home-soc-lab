@@ -21,13 +21,13 @@ Problems found and lessons:
 Still to do next session:
 - Confirm the T1087 test alert reached IRIS + Discord (was 'running' when we stopped).
 - Confirm webhooks are fully saved on T1087 and T1036.005 (param.url present at lines 115/149 of savedsearches.conf - likely OK, -A30 earlier just didn't reach them because the T1087 search is long).
-- Re-run a live Caldera attack and watch the whole chain end to end with no manual steps.
-- Investigate the recurring silent-forwarder root cause.
-- Later: switch siem + Kali to text-only boot to save RAM.
+- ~~Re-run a live Caldera attack and watch the whole chain end to end with no manual steps.~~ Done 2026-12-07 (see below).
+- Investigate the recurring silent-forwarder root cause. **Still open (2026-12-18).**
+- Later: switch siem + Kali to text-only boot to save RAM. **Still open.**
 
 ## Sabbir asked to discuss next time (2026-12-04)
-- Auto-start the VMs (so all 5 come up without starting each by hand)
-- A startup/helper script (automate the boot order, and maybe auto-fix the recurring silent forwarder on win-target)
+- ~~Auto-start the VMs (so all 5 come up without starting each by hand)~~ done 2026-12-08: `scripts/Start-SocLab.cmd`
+- ~~A startup/helper script~~ done 2026-12-08 (`docs/lab-startup.md`), including the forwarder wait/restart
 
 ## 2026-12-07: Full chain ran end to end (MILESTONE)
 

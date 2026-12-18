@@ -85,7 +85,7 @@ docs/06) and feeds the password to curl through stdin, never on a command line.
 ## First results (2026-12-08, VMs already running)
 Run 1 (`-CheckOnly`): 11/12 OK, Caldera FAIL (correct: check-only does not start it).
 Runs 2-4: found and fixed problems 1, 2, 4, 5. Run 5: **ALL SYSTEMS ONLINE** (13/13).
-Still to do: a cold start test (all VMs off -> double-click -> ALL SYSTEMS ONLINE).
+~~Still to do: a cold start test~~ done the same day, see "Cold start test (2026-12-08)" below.
 Observation: `wineventlog 0` in the last 10 min in every run (04:40-05:10) while sysmon flowed
 (123-172). Possibly night-time quiet; if it also happens in the daytime, it is a lead for the
 recurring forwarder problem.

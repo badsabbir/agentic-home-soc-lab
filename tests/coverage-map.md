@@ -33,9 +33,9 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | T1033 System Owner/User Discovery | Discovery | Atomic T1033-1 (2026-11-23) | Sysmon 1 | T1033 Account discovery burst | ✅ |
 | T1059.001 PowerShell (encoded) | Execution | Atomic T1059.001-17 | Sysmon 1 | T1059.001 Encoded PowerShell | ✅ |
 | T1087/T1057/T1135/T1016 discovery via PowerShell | Discovery | Caldera "Discovery" operation (2026-12-03) | Sysmon 1 | T1087 PowerShell discovery burst | ✅ (the tool-based alert MISSED it first - the reason this alert exists) |
-| T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ |
-| T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ |
-| T1071.001 Web Protocols (command-and-control) | Command and Control | Caldera agent via the SOC Console Demo button (2026-12-12, re-checked 2026-12-17) | Suricata (ET MALWARE Golang/Sandcat) | Suricata network alert v2 | ✅ cards #26 #29; **v2 live check 2026-12-17: card #31 'on win-target', command-and-control, next step on win-target** |
+| T1036.005 Masquerading (fake splunkd.exe) | Defense Evasion | Caldera agent in C:\CalderaAgent | Sysmon 1 | T1036.005 Masquerading | ✅ See `docs/05-purple-team-caldera.md` and `detections/T1036.005-masquerading-splunkd.md` |
+| T1046 Network Service Discovery | Discovery | nmap from kali (2026-12-10) | Suricata | Suricata network alert | ✅ See `docs/08-suricata.md` (Step 6 and Step 9) |
+| T1071.001 Web Protocols (command-and-control) | Command and Control | Caldera agent via the SOC Console Demo button (2026-12-12, re-checked 2026-12-17) | Suricata (ET MALWARE Golang/Sandcat) | Suricata network alert v2 | ✅ cards #26 #29; **v2 live check 2026-12-17: card #31 'on win-target', command-and-control, next step on win-target**. See `docs/06-soc-dashboard-plan.md` (Demo button) |
 | T1057 / T1135 / T1016 / T1518.001 / T1069.001 discovery via PowerShell | Discovery | Caldera Discovery from the Demo button (2026-12-12) | Sysmon 1 | T1087 discovery burst v3 | ✅ card #27, 5 kinds, correct time + labadmin |
 | T1482 Domain Trust Discovery (`nltest /dsgetdc`) | Discovery | Caldera Discovery from the Demo button (2026-12-12) | Sysmon 1 | T1087 discovery burst v3 | ✅ card #27 - found by the MITRE live layer (an alarm named it, it was not on the map) |
 | T1070.003 Clear Command History (`Clear-History`) | Defense Evasion | Caldera's automatic bootstrap step on every new agent (2026-12-17 02:44:56) | Sysmon 1 | - | 🟡 seen, no alarm. Candidate for a new alarm (PowerShell `Clear-History` / deleting ConsoleHost_history.txt) |
@@ -59,10 +59,11 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | 11 | T1562.001 Disable or Modify Tools (Defender) | Defense Evasion | switching off the antivirus | Defender Operational log (5001/5007/5010/5012/5013) | **new: T1562.001 Defender protection switched off** | ✅ Tamper Protection BLOCKED the attempt (5013), caught 2026-12-18, card #50 (after a missing-playbook-file fix). See T1562.001 |
 | 12 | T1003.001 LSASS Memory (credential dump) | Credential Access | stealing passwords from memory | Defender Operational log (1116/1117) | Defender detected a threat (existing alarm) | ✅ Defender BLOCKED and REMOVED the comsvcs.dll dump attempt (no dump file written), caught by the existing Defender alarm, card #49. Parent process not recoverable: Sysmon 1 for that command is missing, while process logging works (canary logged 2026-12-18). See T1003.001 |
 | 13 | T1110.001 Password Guessing from kali | Credential Access | daily L1 alert: many failed logins | Security 4625 (burst) + 4740 (lockout) | **new: T1110.001 Password guessing** | ✅ caught 2026-12-18, card #53 (after fixing field names TargetUserName/IpAddress and a missing `host` field - see T1110.001). RDP not available (win-target is Windows 10 Home); used SMB via NetExec after Hydra's SMB module failed. Logon auditing was OFF lab-wide until this test - fixed with `auditpol`. |
-| 14 | T1490 Inhibit System Recovery (`vssadmin delete shadows`) | Impact | a ransomware warning sign | Sysmon 1 (also covers wmic/wbadmin/bcdedit variants) | **new: T1490 Inhibit system recovery** | ✅ caught 2026-12-18, card #54, first try. win-target reported no shadow copies existed (Windows 10 Home restriction) - the ATTEMPT was still caught. |
+| 14 | T1490 Inhibit System Recovery (`vssadmin delete shadows`) | Impact | a ransomware warning sign | Sysmon 1 (also covers wmic/wbadmin/bcdedit variants) | **new: T1490 Inhibit system recovery** | ✅ caught 2026-12-18, card #54, first try. win-target reported no shadow copies existed (Windows 10 Home restriction) - the ATTEMPT was still caught. See T1490-1. |
 
 ## Before the first test
-- [ ] win-target snapshot `before-coverage-tests` (needed before tests 5-14, which change Windows settings)
+- [ ] win-target snapshot `before-coverage-tests` (needed before tests 5-14, which change Windows settings).
+      **Not recorded whether it was taken.** Tests 5-14 are done; take or confirm a clean snapshot before any re-test.
 - [x] Atomic Red Team installed: `C:\AtomicRedTeam\invoke-atomicredteam\Invoke-AtomicRedTeam.psd1` and
       `C:\AtomicRedTeam\atomics` exist. It is not in PSModulePath (loaded by the profile), so over SSH
       import it by path each session.
@@ -87,6 +88,8 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 5. **Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.
    Small alarm idea: any `Clear-History` or deletion of `ConsoleHost_history.txt`. Rare in normal use.
 6. **Defender's log was not collected** - fixed 2026-12-17 (forwarder + "Defender detected a threat" alarm).
-   Still to sort out: **5007 x47 Defender settings changes** before test T1562.001.
+   ~~Still to sort out: 5007 x47 Defender settings changes before test T1562.001.~~ **Sorted 2026-12-18:** all 47 are
+   Defender housekeeping; the T1562.001 alarm matches setting names only (see `detections/T1562.001-defender-protection-off.md`).
 7. **Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).
+   (Plain-web PowerShell downloads ARE caught by Suricata v3, card #45.)
 8. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.

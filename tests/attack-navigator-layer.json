@@ -6,7 +6,7 @@
     "layer": "4.5"
   },
   "domain": "enterprise-attack",
-  "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-17). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
+  "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-18). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
   "filters": {
     "platforms": [
       "Windows",
@@ -443,7 +443,7 @@
         },
         {
           "name": "status",
-          "value": "not tested"
+          "value": "caught"
         }
       ]
     },
@@ -462,7 +462,7 @@
         },
         {
           "name": "status",
-          "value": "not tested"
+          "value": "caught"
         }
       ]
     },
@@ -481,7 +481,7 @@
         },
         {
           "name": "status",
-          "value": "not tested"
+          "value": "caught"
         }
       ]
     },
@@ -500,7 +500,7 @@
         },
         {
           "name": "status",
-          "value": "not tested"
+          "value": "caught"
         }
       ]
     },

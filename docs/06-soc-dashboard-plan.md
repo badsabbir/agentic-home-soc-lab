@@ -787,11 +787,20 @@ win-target flagged in `lab.json` (`"demo": {"ssh_user": "labadmin", "group": "re
   discovery burst) and **T1595** (the AI's label for inside scans - wrong, inside scans are T1046 -> fix the
   Suricata playbook). 32 more Sysmon-only tags, mostly normal Windows background.
 
-## To do (from 2026-12-12)
-- Live check of Suricata v2: one Demo click -> card should say "on win-target" and "command-and-control".
-- Add T1482 to the map; Suricata playbook: T1595 only for scans from OUTSIDE, T1046 for inside.
-- Gatekeeper 2-second wait on win-target, if not applied yet.
-- Decide about the laptop's own SSH logins to kali tripping "SSH scan" (left visible on purpose for now).
-- The 12 coverage tests (snapshot `before-coverage-tests` first), then update the layer file and redeploy it.
-- Later: give every Splunk alarm a `mitre` field; quieten the post-quantum SSH notice; Caldera keeps a new agent
+## To do (from 2026-12-12) - checked 2026-12-18
+- ~~Live check of Suricata v2: one Demo click -> card should say "on win-target" and "command-and-control".~~
+  Done 2026-12-17: card #31 (see `tests/coverage-map.md`, T1071.001).
+- ~~Add T1482 to the map~~ done (card #27). ~~Suricata playbook: T1595 only for scans from OUTSIDE, T1046 for inside~~ done (`playbooks/suricata-network-alert.md`).
+- ~~Gatekeeper 2-second wait on win-target~~ done: `configs/win-target/demo-agent.ps1` waits 2 s after Stop.
+- **Still open:** decide about the laptop's own SSH logins to kali tripping "SSH scan" (left visible on purpose for now).
+- ~~The 12 coverage tests (snapshot `before-coverage-tests` first), then update the layer file and redeploy it.~~
+  All 14 tests done 2026-12-17/18; layer file updated. **Still open:** copy the updated `tests/attack-navigator-layer.json` to `~/soc-console/attack-layer.json` on ai-mw, so the MITRE page shows all 14 tests.
+- **Later:** give every Splunk alarm a `mitre` field; quieten the post-quantum SSH notice; Caldera keeps a new agent
   per start (could pin one with `-paw`).
+
+## Still to build in Phase 6 (from the original plan in the README)
+- Alerts per day by severity, top alerts, and which alarms are too noisy
+- Time to detect: from the attack to the alert
+- AI quality: Close / Escalate / Need more data, and how often the code safety rules overruled the AI
+- AI reports sent back into Splunk, to chart next to the alerts
+- A full live-logs panel with filters for host, user and event type (the Overview shows recent events only)

@@ -9,7 +9,7 @@
 | Model `llama3.1:8b` (4.9 GB) downloaded | Done |
 | Hallucination and grounding tests | Done (below) |
 | FastAPI app that receives Splunk webhooks and asks the AI | Done, live test passed |
-| Playbooks the AI reads | T1033 and T1059.001 done |
+| Playbooks the AI reads | T1033 and T1059.001 done (2026-11-27); 16 playbooks by 2026-12-18, one per alarm (see `playbooks/`) |
 | App runs as a service (starts at boot, restarts on crash) | Done, reboot test passed |
 | SQLite database: no alert lost on restart | Done, tested with a real restart |
 

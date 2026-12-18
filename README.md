@@ -47,7 +47,7 @@ flowchart LR
 - [x] **Phase 3:** the local AI that writes reports
   - [x] Local AI installed (Ollama, model Llama 3.1 8B), reachable only from inside its own virtual computer
   - [x] Tested: wrong from memory, correct when given the facts, says "Not in the facts" when it doesn't know
-  - [x] Playbooks the AI reads for each alert: T1033, T1059.001, T1087, T1036.005 and Suricata network alerts
+  - [x] Playbooks the AI reads for each alert: 16 so far, one for every alarm (see `playbooks/`)
   - [x] Small app that receives Splunk alerts and asks the AI for a report
   - [x] Runs as a service: starts by itself, and a small database (SQLite) makes sure no alert is lost when it restarts
   - [x] **Live test passed (27 Nov 2026):** attack at 13:10, Splunk alert at 13:20, AI report at 13:23, with nobody touching anything
@@ -57,14 +57,15 @@ flowchart LR
   - [x] Discord bot posts each new alert with **Isolate** and **Dismiss** buttons; permission levels (owner, responder, analyst), "are you sure?" confirmations that expire after 60 seconds, and every action recorded in a `#soc-audit` channel and an audit file
   - [x] 34 automated tests check the safety promises in under a second, and a mock mode runs the app without the AI
   - [x] **Isolate** really cuts the computer off the network (except from Splunk), and **Release** undoes it; both checked on the computer itself
-- [ ] **Phase 5:** practice attacks and checking which ones the alarms miss (in progress, see docs/05-purple-team-caldera.md)
+- [x] **Phase 5:** practice attacks and checking which ones the alarms miss (all 14 planned tests done 18 Dec 2026, see docs/05-purple-team-caldera.md and `tests/coverage-map.md`)
   - [x] Atomic Red Team tests T1033 and T1059.001, results in `tests/`
   - [x] Caldera "Discovery" attack: the tool-based alarm MISSED it, so a new behaviour-based alarm (T1087 PowerShell discovery burst) was built and caught it; a fake `splunkd.exe` in the wrong folder led to the T1036.005 masquerading alarm
   - [x] Full chain end to end (7 Dec 2026): attack -> Splunk -> AI -> IRIS -> Discord -> Isolate -> Release, with two bugs found and fixed on the way
   - [x] Network scan from kali caught by Suricata and triaged automatically (10 Dec 2026)
-  - [x] The coverage map (`tests/coverage-map.md`) and an ATT&CK Navigator layer (`tests/attack-navigator-layer.json`): 11 techniques caught, 2 seen, 1 could not run, 11 still to test
+  - [x] The coverage map (`tests/coverage-map.md`) and an ATT&CK Navigator layer (`tests/attack-navigator-layer.json`): **25 techniques caught, 2 seen but no alarm, 1 could not run** (T1018, needs Active Directory)
   - [x] Discovery alarm rebuilt after live tests (PowerShell + cmd + WMIC; users / groups / credentials; sends the time and user to the AI) and Suricata alarm v2 (command-and-control vs scan, names the right machine) - 12 Dec 2026
-  - [ ] The remaining coverage tests (persistence, credential access, defence evasion, impact)
+  - [x] The remaining coverage tests (persistence, credential access, defence evasion, impact), 17-18 Dec 2026: 12 new alarms, each with its own playbook
+  - Still open from the tests: an alarm for clearing PowerShell history (T1070.003), an alarm for download commands over HTTPS, the T1082-27 live re-test (see "Gaps found so far" in `tests/coverage-map.md`)
 - [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
@@ -136,11 +137,13 @@ Each step has its own guide with every command explained in plain words.
 | --- | --- | --- |
 | 1 | Create the five virtual computers and their private network | [docs/01-vm-setup.md](docs/01-vm-setup.md) |
 | 2 | Install Splunk, Sysmon and the log forwarder | [docs/02-splunk-sysmon.md](docs/02-splunk-sysmon.md) |
-| 3 | The local AI | coming soon |
+| 3 | The local AI that writes the reports | [docs/03-ai-analyst.md](docs/03-ai-analyst.md) |
 | 4 | Incident logbook and Discord | [docs/04-iris-discord.md](docs/04-iris-discord.md) |
-| 5 | Practice attacks | coming soon |
-| 6 | Custom SOC dashboard | planned |
-| 7 | Chat with the bot | planned |
+| 5 | Practice attacks and the coverage map | [docs/05-purple-team-caldera.md](docs/05-purple-team-caldera.md), [tests/coverage-map.md](tests/coverage-map.md) |
+| 6 | Custom SOC dashboard (the SOC Console) | [docs/06-soc-dashboard-plan.md](docs/06-soc-dashboard-plan.md) |
+| 7 | Chat with the bot | [docs/07-discord-chat.md](docs/07-discord-chat.md) |
+| 8 | Suricata, the network camera | [docs/08-suricata.md](docs/08-suricata.md) |
+| - | Start and stop the whole lab with one double-click | [docs/lab-startup.md](docs/lab-startup.md) |
 
 The guides also list **what went wrong and how I fixed it**, because that is where most of the learning happened.
 
@@ -207,10 +210,29 @@ Each attack technique has a code from **MITRE ATT&CK**, a free public list of th
 
 | Code | What the attacker does | Caught? |
 | --- | --- | --- |
-| T1033 | Checks which user accounts exist and who is logged in (`whoami`, `net user`, `wmic useraccount`) | Yes: automatic Splunk alert (Medium) when 2+ different tools run within 10 minutes. See [detection](detections/T1033-account-discovery-burst.md) |
-| T1059.001 | Runs hidden (encoded) PowerShell commands (`powershell -e ...`) | Yes: automatic Splunk alert (High), and PowerShell logs show the decoded code. See [detection](detections/T1059.001-encoded-powershell.md) |
+| T1033 | Checks which user accounts exist and who is logged in (`whoami`, `net user`, `wmic useraccount`) | Yes: see [detection](detections/T1033-account-discovery-burst.md) |
+| T1087 (+ T1069.001, T1057, T1135, T1016, T1518.001, T1482) | Lists users, groups, saved passwords, running programs, shares, network settings, security tools | Yes: see [detection](detections/T1087-powershell-discovery-burst.md) |
+| T1059.001 | Runs hidden (encoded) PowerShell commands (`powershell -e ...`) | Yes: see [detection](detections/T1059.001-encoded-powershell.md) |
+| T1059.003 | Runs a batch file from a user folder such as Temp | Yes: see [detection](detections/T1059.003-batch-from-user-folder.md) |
+| T1047 | Starts a program through WMI (a Windows management service) | Yes: see [detection](detections/T1047-wmi-process-creation.md) |
+| T1053.005 | Creates a scheduled task, to start again later | Yes: see [detection](detections/T1053.005-new-scheduled-task.md) |
+| T1547.001 | Adds itself to the Run key or Startup folder, to start at every login | Yes: see [detection](detections/T1547.001-run-key-startup.md) |
+| T1136.001 (+ T1098.007) | Creates a new account, or makes an account an administrator | Yes: see [detection](detections/T1136.001-new-account-or-admin.md) |
+| T1036.005 | Hides a program behind a real program's name in the wrong folder (fake `splunkd.exe`) | Yes: see [detection](detections/T1036.005-masquerading-splunkd.md) |
+| T1218.011 | Misuses `rundll32` (a Windows program) to run its own code | Yes: see [detection](detections/T1218.011-rundll32-abuse.md) |
+| T1070.001 | Clears the Windows event logs to hide its tracks | Yes: see [detection](detections/T1070.001-event-log-cleared.md) |
+| T1562.001 | Tries to switch off Microsoft Defender (the antivirus) | Yes: see [detection](detections/T1562.001-defender-protection-off.md) |
+| T1003.001 | Tries to copy passwords out of memory (LSASS dump) | Yes: see [detection](detections/defender-threat-detected.md) |
+| T1105 | Downloads its tools (certutil, PowerShell) | Yes: certutil by the [Defender alarm](detections/defender-threat-detected.md), PowerShell by [Suricata](detections/suricata-network-alert.md) |
+| T1110.001 | Guesses passwords from another machine | Yes: see [detection](detections/T1110.001-password-guessing.md) |
+| T1490 | Deletes the restore copies (a ransomware warning sign) | Yes: see [detection](detections/T1490-inhibit-system-recovery.md) |
+| T1046 | Scans the network for open doors (ports) | Yes: see [detection](detections/suricata-network-alert.md) |
+| T1071.001 | Talks to its control server over the web (command-and-control) | Yes: see [detection](detections/suricata-network-alert.md) |
+| T1082, T1070.003 | Reads system information; clears PowerShell's history | Seen in the logs, no alarm yet |
+| T1018 | Looks for other computers in a company network | Could not run yet: needs Active Directory |
 
-More rows get added as each practice attack is tested.
+The full list, with dates and Discord card numbers, is in [tests/coverage-map.md](tests/coverage-map.md).
+
 
 ---
 

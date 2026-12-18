@@ -33,7 +33,7 @@ Defender on win-target at 2026-12-17 21:05:47". Next step: find the parent of th
 
 ## Result
 **✅ prevented + now alerted** (Defender blocks certutil downloads; the SOC now sees every Defender detection).
-Still to test: a download Defender does NOT block (PowerShell), for the Sysmon side of T1105.
+~~Still to test: a download Defender does NOT block (PowerShell), for the Sysmon side of T1105.~~ Done in T1105-29 below: Defender allowed it, Sysmon 1 and 3 recorded it, Suricata v3 alerted (card #45).
 
 ---
 
