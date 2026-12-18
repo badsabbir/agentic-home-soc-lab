@@ -87,6 +87,8 @@ ALERT_RULES = {
     "T1070.001 Event log cleared": {"playbook": "T1070.001-log-cleared.md", "min_severity": "High"},
     # 2026-12-18: coverage test T1562.001 (by hand) - Defender protection or exclusions changed
     "T1562.001 Defender protection switched off": {"playbook": "T1562.001-defender-off.md", "min_severity": "High"},
+    # 2026-12-18: coverage test T1110.001 (by hand, from Kali) - 5+ failed logons from one source in 5 minutes
+    "T1110.001 Password guessing": {"playbook": "T1110.001-password-guessing.md", "min_severity": "High"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
