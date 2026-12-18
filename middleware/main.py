@@ -484,6 +484,36 @@ def apply_safety_rules(report: dict, min_severity: str) -> list:
     return changes
 
 
+def _as_list(value) -> list:
+    """Splunk sends one value as text and several as a list. Always give a list of texts."""
+    if value is None or value == "":
+        return []
+    return [str(v) for v in value] if isinstance(value, list) else [str(value)]
+
+
+def apply_alert_rules(alert_name: str, report: dict, result: dict) -> list:
+    """Playbook rules that the small AI did not follow in testing, enforced in code.
+    2026-12-19, card #55: T1070.003 by hand from PowerShell (parent NOT Caldera) came back Medium /
+    Need more data with an invented reason, although the playbook says High / Escalate."""
+    changes = []
+    if alert_name == "T1070.003 PowerShell history cleared":
+        reasons = []
+        parents = _as_list(result.get("parent"))
+        if not parents or not all("calderaagent" in p.lower().replace("\\", "/") for p in parents):
+            reasons.append("parent is not (only) the lab's Caldera agent")
+        what_ran = " ".join(_as_list(result.get("what_ran"))).lower()
+        if "consolehost_history" in what_ran or "historysavestyle" in what_ran:
+            reasons.append("the history file or HistorySaveStyle was touched")
+        if reasons and report.get("severity") != "High":
+            changes.append(f"severity {report.get('severity')} -> High: {'; '.join(reasons)} (playbook)")
+            report["severity"] = "High"
+            report["severity_reason"] = "Code rule from the playbook: " + "; ".join(reasons) + "."
+        if reasons and report.get("decision") != "Escalate":
+            changes.append(f"decision {report.get('decision')} -> Escalate: playbook says Escalate unless the owner confirms a test")
+            report["decision"] = "Escalate"
+    return changes
+
+
 def triage_alert(stamp: str) -> None:
     """Worker job: alert file -> playbook -> AI -> safety rules -> report file -> database."""
     set_status(stamp, "running", started_at=now())
@@ -502,6 +532,7 @@ def triage_alert(stamp: str) -> None:
             facts = build_facts(payload)
             ai_report = ask_ai(playbook, facts)
             report["safety_changes"] = (apply_safety_rules(ai_report, rule["min_severity"])
+                                        + apply_alert_rules(alert_name, ai_report, payload.get("result", {}))
                                         + find_invented_details(ai_report, facts))
             report["facts_sent_to_ai"] = facts   # kept so we can always see WHAT the AI was told
             report["ai"] = ai_report

@@ -156,3 +156,46 @@ def test_ip_lookup_and_cache(app_module, monkeypatch):
 ])
 def test_ip_verdicts(app_module, abuse, vt, expected):
     assert app_module.ip_verdict(abuse, vt) == expected
+
+
+# ---------------------------------------------------------------- per-alert code rules (T1070.003, card #55)
+
+HISTORY = "T1070.003 PowerShell history cleared"
+
+
+def test_history_cleared_by_hand_becomes_high_escalate(app_module):
+    """Card #55: parent = powershell.exe, the AI said Medium / Need more data. The code must make it High / Escalate."""
+    report = {"severity": "Medium", "severity_reason": "other alerts on the same host in the last hour",
+              "decision": "Need more data", "questions_to_answer": ["x"]}
+    result = {"parent": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "what_ran": ["PowerShell code: Clear-History"]}
+    changes = app_module.apply_alert_rules(HISTORY, report, result)
+    assert report["severity"] == "High" and report["decision"] == "Escalate"
+    assert report["severity_reason"].startswith("Code rule")
+    assert len(changes) == 2
+
+
+def test_history_cleared_by_caldera_stays_as_the_ai_said(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    result = {"parent": "C:\\CalderaAgent\\splunkd.exe", "what_ran": "new process: powershell.exe -C Clear-History;Clear"}
+    assert app_module.apply_alert_rules(HISTORY, report, result) == []
+    assert report["severity"] == "Medium"
+
+
+def test_history_file_deleted_is_high_even_from_caldera(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    result = {"parent": ["C:\\CalderaAgent\\splunkd.exe"],
+              "what_ran": ["new process: powershell -C Remove-Item (Get-PSReadLineOption).HistorySavePath ConsoleHost_history.txt"]}
+    app_module.apply_alert_rules(HISTORY, report, result)
+    assert report["severity"] == "High"
+
+
+def test_history_typed_in_open_window_has_no_parent_and_is_high(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    app_module.apply_alert_rules(HISTORY, report, {"what_ran": "PowerShell code: Clear-History"})
+    assert report["severity"] == "High"
+
+
+def test_other_alerts_are_not_touched_by_the_history_rule(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    assert app_module.apply_alert_rules("T1033 Account discovery burst", report, {"parent": "x"}) == []

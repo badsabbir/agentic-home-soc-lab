@@ -6,7 +6,7 @@
     "layer": "4.5"
   },
   "domain": "enterprise-attack",
-  "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-18). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
+  "description": "What the lab's alarms catch, from tests/coverage-map.md (updated 2026-12-19). Green = an alarm fired and reached Discord; yellow = in the logs, no alarm; grey = not tested yet / could not run.",
   "filters": {
     "platforms": [
       "Windows",
@@ -526,9 +526,9 @@
     {
       "techniqueID": "T1070.003",
       "tactic": "defense-evasion",
-      "color": "#d29922",
-      "score": 2,
-      "comment": "Caldera's automatic first step on every new agent: powershell -C Clear-History;Clear (seen 2026-12-07 and 2026-12-17 02:44:56, parent C:\\CalderaAgent\\splunkd.exe). Recorded by Sysmon 1, no alarm of its own - candidate for a new alarm.",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "T1070.003 PowerShell history cleared (Sysmon 1 + PowerShell 4104: Clear-History, ConsoleHost_history, HistorySaveStyle), built 2026-12-19. Baseline: 8 Caldera runs (its first step on every agent), nothing else. Live: card #55 (by hand from PowerShell); AI said Medium, a code rule now forces High / Escalate when the parent is not Caldera.",
       "enabled": true,
       "showSubtechniques": true,
       "metadata": [
@@ -538,7 +538,7 @@
         },
         {
           "name": "status",
-          "value": "seen"
+          "value": "caught"
         }
       ]
     },
