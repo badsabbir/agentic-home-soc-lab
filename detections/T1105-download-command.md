@@ -54,6 +54,10 @@ card that Suricata does not watch: the case nothing caught before).
 - Wording faults: the summary said "downloaded Invoke-WebRequest from https://www.example.com/" (the tool, not
   the file), and the next step gave a time window of zero minutes. Playbook fixed: a fixed summary sentence
   ("downloaded <url> with <tool>") and a 30-minute window after the download.
+- **Replay with the fixed playbook, 01:27** (`./send-test-alert.sh T1105-download`, saved on ai-mw as
+  `test-alerts/T1105-download.json`): **card #58 High / Escalate**, summary "labadmin downloaded
+  https://www.example.com/ with Invoke-WebRequest (secure web (HTTPS), outside the lab) ... started by powershell.exe",
+  next step 01:13:21 to 01:43:21. ✅ Both wording faults fixed.
 - Clean-up: `Remove-Item -Path $env:TEMP\example.html` on win-target.
 
 ## Known weaknesses
