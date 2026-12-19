@@ -815,6 +815,10 @@ report files read-only (like `alerts.py`), so it needs no Splunk search. Four bo
 - **Time to detect:** minutes from the event time in the facts (`time: ...`) to the moment the triage app
   received the alarm. Replays (more than a day) and alarms without an event time are left out.
 Tests: `console/test_stats.py` (5). Checked in a browser with sample numbers before deploying.
+**Live 2026-12-19 03:44** (`screenshots/soc-console-numbers.png`): 52 AI reports, 23 Escalate / 29 Need more data /
+0 Close, 2 corrected by the code (4%), 3 AI failures, 1 without playbook. Time to detect: middle value 5.2 min,
+slowest 122.7 min (probably an alert from the 2026-12-02 forwarder outage). Busiest alarm this week: Suricata (7).
+To look at some day: the 3 "AI failed to answer".
 - ~~AI reports sent back into Splunk, to chart next to the alerts~~ **done 2026-12-19:** index `ai_reports`
 
 ### AI reports in Splunk (2026-12-19)
