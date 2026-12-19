@@ -93,4 +93,5 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 7. ~~**Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).~~
    **Alarm built 2026-12-19:** `detections/T1105-download-command.md` (watches the command, any connection). Live test: card #57 High / Escalate (HTTPS from the internet, 2026-12-19).
    (Plain-web PowerShell downloads are also caught by Suricata v3, card #45.)
-8. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.
+8. ~~**Privacy before any demo:** win-target showed a personal Microsoft account and a personal email as Registered Owner.~~
+   **Done 2026-12-18:** the personal account was removed (with its folder and 3 OneDrive tasks) and Registered Owner set to `SOC Lab`.

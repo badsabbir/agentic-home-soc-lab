@@ -16,7 +16,7 @@ From `cmd.exe`: `whoami`, `wmic useraccount get /ALL`, `quser`, `qwinsta`, then 
 | Command | Ran? | Note |
 | --- | --- | --- |
 | `whoami` | Yes | |
-| `wmic useraccount get /ALL` | Yes | Listed all 7 local accounts, including `labadmin`, `sshd` and `badsa` with the full name "Sabbir Haque" |
+| `wmic useraccount get /ALL` | Yes | Listed all 7 local accounts, including `labadmin`, `sshd` and the personal Microsoft account used to set Windows up (with a real name; removed 2026-12-18) |
 | `quser`, `qwinsta` | No | Not present on this Windows edition ("not recognized") |
 | write `.txt` files | No | Depended on `qwinsta` |
 

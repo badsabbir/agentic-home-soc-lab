@@ -36,6 +36,7 @@ The correct technique for all three test rows is T1082 (reg query also T1012 Que
   classic post-break-in pattern -> fold them into the planned "kinds of discovery" alert (see T1087.001-8),
   across cmd.exe AND PowerShell.
 - **Privacy finding (fix before any demo):** `systeminfo` shows `Registered Owner: <my personal email>` on
-  win-target - a personal email, next to the `badsa` account already on the list.
+  win-target - a personal email, next to the personal setup account already on the list.
+  **Fixed 2026-12-18:** Registered Owner is now `SOC Lab`, and that account was removed.
 - Side detail: win-target has 2 network cards - Ethernet0 192.168.10.129 (NAT/internet) and Ethernet1
   192.168.50.10 (lab). Confirms why Suricata on the lab card cannot see win-target's internet traffic.

@@ -44,4 +44,4 @@ _Write what went wrong and how you fixed it here. Interviewers love this part._
 - `sshd` set to start automatically; firewall rule `OpenSSH-Server-In-TCP` limited to `192.168.50.0/24`.
 - Default SSH shell set to PowerShell (registry `HKLM:\SOFTWARE\OpenSSH\DefaultShell`).
 - Login: see the labadmin note below (shortcut `ssh win`).
-- `badsa` is a Microsoft-account login with only a PIN, so SSH could not use it (`net user` failed with system error 8646). Created a local admin `labadmin` for the lab instead: `ssh labadmin@192.168.50.10`. Reason: credential-dumping tests must never touch a real personal account.
+- The account Windows was set up with is a Microsoft-account login with only a PIN, so SSH could not use it (`net user` failed with system error 8646). Created a local admin `labadmin` for the lab instead: `ssh labadmin@192.168.50.10`. Reason: credential-dumping tests must never touch a real personal account.
