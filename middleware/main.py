@@ -95,6 +95,9 @@ ALERT_RULES = {
     "T1070.003 PowerShell history cleared": {"playbook": "T1070.003-history-cleared.md", "min_severity": "Medium"},
     # 2026-12-19: gap 7 of the coverage map - download command by a built-in tool (HTTPS / internet too)
     "T1105 Download command by a built-in tool": {"playbook": "T1105-download-command.md", "min_severity": "Medium"},
+    # 2026-12-19: the silent-host alarm now goes to Discord too (it only made a Triggered Alert before, and its
+    # 2-hour throttle hid a second outage at 02:25). New name: Splunk does not allow two alarms with one name.
+    "Health - Host silent 15 min": {"playbook": "health-host-silent.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 

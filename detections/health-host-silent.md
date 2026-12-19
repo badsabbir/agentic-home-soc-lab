@@ -19,7 +19,25 @@
 
 **Why `_indextime` (received) and not `_time` (happened):** a stopped forwarder **catches up** when it starts again and sends the missed events with their original times. Measured by `_time`, the gap fills in afterwards and looks smaller than it was. "Is it still sending?" is about when Splunk received data.
 
-## Alert settings
+## Version 2 (2026-12-19): to Discord, 30-minute pause
+
+The first version only added a Triggered Alert inside Splunk, and its 2-hour throttle hid a second outage
+(2026-12-19 02:25). Version 2 is a CLONE of the `T1070.003 PowerShell history cleared` alarm (so the webhook
+secret is never typed), with exactly the same search as version 1:
+
+| Setting | Value |
+| --- | --- |
+| Name | `Health - Host silent 15 min` (must match the triage app's ALERT_RULES exactly) |
+| Description | `No Sysmon received from a computer for 15+ minutes - the SOC is blind there` |
+| Schedule | cron `*/5 * * * *`, time range **Last 24 hours** |
+| Trigger | for each result |
+| Throttle | field `host`, **30 minutes** |
+| Actions | Add to Triggered Alerts (severity Medium) + the Webhook (kept from the clone) |
+
+Playbook: `playbooks/health-host-silent.md`. Triage app minimum severity: Medium.
+The old alarm `Health - Host silent (no Sysmon 15 min)` is **disabled** (kept for its history).
+
+## Alert settings (version 1, now disabled)
 
 | Setting | Value | Why |
 | --- | --- | --- |
