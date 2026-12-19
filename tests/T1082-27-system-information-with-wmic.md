@@ -43,6 +43,9 @@ T1036.005 Masquerading, T1059.001 Encoded PowerShell, T1087 PowerShell discovery
 - **Card #59 "T1087 PowerShell discovery burst on win-target": Medium / Need more data.** ✅ Caught live.
 - The November mystery: the exact command that left no trace on 2026-11-23 is recorded now. Most likely the
   known forwarder problem (win-target's event-log reader stopped while the service looked fine).
+- **Card #60 "T1033 Account discovery burst on win-target": Medium / Need more data** from the same run: Atomic's
+  3 x `whoami` + `wmic useraccount get name` = 2 different account tools in 4 seconds. Correct. (Its time is written
+  US-style, `12/19/2026 01:46:18.417`, from the T1033 search's own format: tidy some day.)
 - Small wording point: the card says "used PowerShell", although 10 of 11 were `wmic` from cmd.exe. The alarm's
   name is still from version 1 (PowerShell only).
 
