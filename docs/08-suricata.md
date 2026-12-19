@@ -242,3 +242,7 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
 - **Stability check 2026-12-11 01:10:** `ssh siem df -h /` -> 30 G, 20 G used, **8.8 G free (69 %)**, the same
   as at 00:09: the Spotlight fix holds. Headroom before Splunk stops indexing (5 GB) is still only ~3.8 GB,
   so keep checking before heavy test nights; a bigger virtual disk remains the long-term fix.
+- **Check 2026-12-19 01:43:** 7.9 GB free. Where the 30 GB goes: Splunk program ~2.9 GB, splunk-visual-exporter app
+  1.3 GB (PDF export, comes with Splunk), supervisor helpers 1.1 GB, indexes 1.1 GB, Splunk's own logs 0.5 GB,
+  snapd 3.1 GB, journald 136 MB. Spotlight still quiet. Removed 2 disabled snaps, `apt-get clean`, set
+  `refresh.retain=2`. Growth since 11 Dec is normal Ubuntu housekeeping, not a new grower.

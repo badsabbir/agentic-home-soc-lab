@@ -85,6 +85,9 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    `Get-Service SplunkForwarder` from sshd.exe) trips T1087 v2. Not excluded: attackers use SSH too.
 4. **siem disk before the next test night:** 8.8 GB free, only ~3.8 GB above the 5 GB where Splunk stops
    indexing (stable since the Spotlight fix, 2026-12-11 01:10). Check `ssh siem df -h /` first.
+   **Checked 2026-12-19 01:43:** 7.9 GB free (lost ~1 GB in 8 days). All indexes together < 1 GB, limits in place.
+   No new big grower: 2 old snap revisions removed, `apt-get clean`, `snap set system refresh.retain=2`.
+   Headroom ~2.9 GB. Long-term fix still: a bigger virtual disk for siem (with the external drive).
 5. ~~**Clear-History (T1070.003)** - Caldera wipes PowerShell's history on every new agent; Sysmon sees it, nothing alarms.~~
    **Alarm built 2026-12-19:** `detections/T1070.003-history-cleared.md`, live test card #55.
 6. **Defender's log was not collected** - fixed 2026-12-17 (forwarder + "Defender detected a threat" alarm).
