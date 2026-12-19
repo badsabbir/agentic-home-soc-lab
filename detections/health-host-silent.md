@@ -40,6 +40,7 @@ The old alarm `Health - Host silent (no Sysmon 15 min)` is **disabled** (kept fo
 **Test 2026-12-19 03:06:** `./send-test-alert.sh health-host-silent` (modelled on the real 02:25 outage) ->
 **card #61 "Health - Host silent 15 min on win-target": Medium / Need more data**, "silent for 20 minutes since
 2026-12-19 02:25:12", next step = check SplunkForwarder and splunk-winevtlog on win-target (playbook step 2). ✅
+Splunk set-up done 03:12: new alarm saved (*/5, Last 24 hours, throttle host 30 min, Medium, Webhook), old alarm disabled.
 Still to see once: a real outage reaching Discord through the new Splunk alarm.
 
 ## Alert settings (version 1, now disabled)
