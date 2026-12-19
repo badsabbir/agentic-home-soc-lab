@@ -109,6 +109,7 @@ The dashboard answers "what is happening" (Overview), "is this IP bad" (IP looku
 "let me go looking" (Hunt), and the floating bot answers "explain this to me". Alerts push to Discord; the dashboard is for pulling.
 
 ## Open items carried into Phase 6 (as of 2026-12-08)
+- **Root cause found 2026-12-19 (`docs/05-purple-team-caldera.md`): a start-up race, fixed by delayed start on 2026-12-02.**
 - win-target's `splunk-winevtlog` helper keeps stopping while the service still shows Running and
   `_internal` logs still arrive. Workaround each time: `Restart-Service SplunkForwarder`.
   Mitigation applied: `sc.exe config SplunkForwarder start= delayed-auto`. ROOT CAUSE STILL UNKNOWN.

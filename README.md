@@ -69,6 +69,7 @@ flowchart LR
   - [x] Alarm for download commands by Windows' own tools, also over HTTPS and from the internet (T1105), 19 Dec 2026 (card #57)
   - [x] T1082-27 live re-test (ten `wmic` questions, the Aurora Stealer pattern), 19 Dec 2026 (card #59)
   - [x] Silent-host alarm re-test (log sender stopped on win-target), 19 Dec 2026: fired at 02:15 (Splunk Triggered Alert)
+  - [x] Root cause of win-target's silent forwarder: a start-up race, fixed by delayed start (2 Dec); no blind start since (checked 19 Dec)
 - [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog

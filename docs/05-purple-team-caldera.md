@@ -22,7 +22,7 @@ Still to do next session:
 - Confirm the T1087 test alert reached IRIS + Discord (was 'running' when we stopped).
 - Confirm webhooks are fully saved on T1087 and T1036.005 (param.url present at lines 115/149 of savedsearches.conf - likely OK, -A30 earlier just didn't reach them because the T1087 search is long).
 - ~~Re-run a live Caldera attack and watch the whole chain end to end with no manual steps.~~ Done 2026-12-07 (see below).
-- Investigate the recurring silent-forwarder root cause. **Still open (2026-12-18).**
+- ~~Investigate the recurring silent-forwarder root cause.~~ **Closed 2026-12-19, see "Root cause of the silent forwarder" below.**
 - Later: switch siem + Kali to text-only boot to save RAM. **Still open.**
 
 ## Sabbir asked to discuss next time (2026-12-04)
@@ -124,3 +124,31 @@ Three states of the same alert, for the record:
 - card #14: invented `2023-02-20 14:30:00`   (no guard, no rule)
 - card #15: `time not in the facts`          (guard + rule, rule too blunt)
 - card #18: `2026-12-07 22:13:20`            (guard + reworded rule) <- correct
+
+## Root cause of the silent forwarder (investigated 2026-12-19, from Splunk's own data)
+
+The forwarder writes its own diary (`splunkd.log`) to Splunk's `_internal` index, so the whole history could be
+read back without touching win-target. Four searches, last 30 days:
+
+1. **Errors from `splunk-winevtlog`:** only on 2026-11-21 (set-up day): `errorCode=5` = access denied to the
+   Sysmon log, fixed that day (forwarder added to the right groups). **No error at any later silence:** the
+   reader stops quietly.
+2. **Hours with the forwarder alive but 0 Sysmon received** (by `_indextime`, when Splunk RECEIVED it):
+   only 2026-11-27 12:00 and 2026-12-02 18:00-19:00.
+3. **Every forwarder start (`"Splunkd starting"`, 32 starts) and minutes until the first Sysmon was received**
+   (`tstats min(_indextime)` with `_index_earliest` / `_index_latest`; measuring by `_time` showed 0.0 everywhere,
+   because the catch-up sends old events with their original times):
+   - 2026-11-21, 4 starts, 25-31 min: the access-denied set-up problem.
+   - **2026-11-22 to 2026-12-02 18:40, 5 starts: 5, 13, 12, 28 and 91 minutes blind.**
+   - **After 2026-12-02 21:00: about 20 starts, all with Sysmon within 3 minutes.**
+4. **The 2026-12-04 "silent again":** nothing at all (not even the forwarder's diary) from 2026-12-03 23:30
+   until 2026-12-04 15:42:59, when the forwarder started and sent 3,276 Sysmon events in its first minute.
+   The VM / forwarder had simply not started yet; the reader did not break. (Sleep/wake guess ruled out.)
+
+**Root cause:** a start-up race. The forwarder started before Windows' event log system was ready, and its
+log reader never retried. **Fix (applied 2026-12-02):** `sc.exe config SplunkForwarder start= delayed-auto`.
+Side effect: after a boot the service can hang in StartPending (event 7022) for minutes; `scripts/Start-SocLab.ps1`
+waits for it and restarts the forwarder once if logs still do not arrive. **Safety net:** "Health - Host silent"
+(every 5 min, 15 min threshold), re-tested 2026-12-19 02:15.
+Limit: searches 2-3 use 1-hour boxes; a silence under an hour could hide in them, but the health alarm covers that.
+
