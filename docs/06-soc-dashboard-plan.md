@@ -815,5 +815,19 @@ report files read-only (like `alerts.py`), so it needs no Splunk search. Four bo
 - **Time to detect:** minutes from the event time in the facts (`time: ...`) to the moment the triage app
   received the alarm. Replays (more than a day) and alarms without an event time are left out.
 Tests: `console/test_stats.py` (5). Checked in a browser with sample numbers before deploying.
-- AI reports sent back into Splunk, to chart next to the alerts
+- ~~AI reports sent back into Splunk, to chart next to the alerts~~ **done 2026-12-19:** index `ai_reports`
+
+### AI reports in Splunk (2026-12-19)
+- siem: app `soclab_ai_reports` (`configs/siem/soclab_ai_reports/`): index `ai_reports` (100 MB, 180 days) and
+  sourcetype `soclab:ai_report` (one file = one event, time from `"received"`, `KV_MODE = json`).
+  Installed first, then `splunk restart`. The restart printed "New certs have been generated"; the API
+  certificate on 8089 was checked from ai-mw afterwards and is still the pinned one (A2:1D:...:11:3D).
+- ai-mw: the forwarder (user `splunkfwd`) got ACL read access to `~/triage-app/reports` only (pass-through on
+  `/home/sabbir` and `~/triage-app`, a default ACL so new reports are readable). `.env` stays 600. New monitor
+  in `configs/ai-mw/splunk-uf/inputs.conf` (`crcSalt = <SOURCE>`: reports all start alike). Backup
+  `inputs.conf.bak-2026-12-19`.
+- Result: **78 reports** from 2026-11-25 to 2026-12-19, each under its own day; `ai.severity`, `ai.decision`,
+  `safety_changes{}` come out as fields (card #56 shows both code corrections).
+- **To fix:** the report's own `host` field clashes with Splunk's `host` (= ai-mw, the sender), so `host` has
+  two values. Plan: `EVAL-alert_host = spath(_raw, "host")` in the props, then a restart.
 - A full live-logs panel with filters for host, user and event type (the Overview shows recent events only)
