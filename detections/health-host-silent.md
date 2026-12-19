@@ -37,9 +37,11 @@
 | --- | --- | --- | --- |
 | 2026-12-02 20:55 | `Stop-Service SplunkForwarder` on win-target (what an attacker would do) | **No** (missed) | Splunk received nothing from 20:53 to 21:11, then 207 events at once at 21:12 (the forwarder catching up). The alert ran at 21:00 (silent 8 min) and 21:15 (already back): a 20-minute outage slipped **between two checks** of the first version (`_time`, every 15 min). Fixed: `_indextime`, every 5 min. |
 | 2026-12-19 ~02:00 | Retest with the fixed version: `Stop-Service -Name SplunkForwarder` on win-target | **Yes** | Triggered Alert at **02:15:01** (Medium, per result, win-target), within the expected ~20 minutes. After `Start-Service` the forwarder sent again (73 Sysmon events in 15 min, newest 02:23:47). ✅ |
+| 2026-12-19 02:25 | Not planned: `Stop-Service -Name SplunkForwarder` typed a second time in the same open PowerShell window (PowerShell 4104 at 02:25:12, labadmin; most likely the up-arrow). Forwarder off until 02:52:51 | **No (throttled)** | The alarm had fired at 02:15 and its 2-hour throttle per host kept it quiet until 04:15. Only the SOC Console status bar showed it. Found from the forwarder's own shutdown lines in `_internal` ("Service shutdown, stop pending" = a clean stop, not a crash) and the 4104 events sent after the restart. **Weakness: a second outage within 2 hours is missed.** |
 
 ## Known weaknesses
 
+- **The 2-hour throttle hides a second outage** on the same computer (seen 2026-12-19 02:25). Fix planned: shorter throttle (e.g. 30 minutes) when the alarm goes to Discord.
 - It only adds a Triggered Alert inside Splunk: no Discord card, no IRIS case. Someone has to look in Splunk to see it. Idea: give it the Webhook too, with a short playbook, so a blinded computer shows up in Discord like every other alarm.
 
 - Only computers seen in the last 24 hours are checked; one silent for longer drops off the list. A fixed list of expected computers (a lookup) would fix that.
