@@ -36,9 +36,11 @@
 | Date | Test | Detected? | Notes |
 | --- | --- | --- | --- |
 | 2026-12-02 20:55 | `Stop-Service SplunkForwarder` on win-target (what an attacker would do) | **No** (missed) | Splunk received nothing from 20:53 to 21:11, then 207 events at once at 21:12 (the forwarder catching up). The alert ran at 21:00 (silent 8 min) and 21:15 (already back): a 20-minute outage slipped **between two checks** of the first version (`_time`, every 15 min). Fixed: `_indextime`, every 5 min. |
-| | Retest with the fixed version | | to do |
+| 2026-12-19 ~02:00 | Retest with the fixed version: `Stop-Service -Name SplunkForwarder` on win-target | **Yes** | Triggered Alert at **02:15:01** (Medium, per result, win-target), within the expected ~20 minutes. After `Start-Service` the forwarder sent again (73 Sysmon events in 15 min, newest 02:23:47). ✅ |
 
 ## Known weaknesses
+
+- It only adds a Triggered Alert inside Splunk: no Discord card, no IRIS case. Someone has to look in Splunk to see it. Idea: give it the Webhook too, with a short playbook, so a blinded computer shows up in Discord like every other alarm.
 
 - Only computers seen in the last 24 hours are checked; one silent for longer drops off the list. A fixed list of expected computers (a lookup) would fix that.
 - It watches Sysmon only. A computer that sends Sysmon but no Windows logs (or the other way round) is not caught.
