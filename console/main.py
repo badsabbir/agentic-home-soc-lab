@@ -320,6 +320,20 @@ ALERTS_PAGE = """<div class="shell">
   <div class="alertwrap">
     <section class="tiles alert-tiles" id="al-tiles"></section>
 
+    <section class="card" id="al-stats-card">
+      <h2>Numbers <span class="note">from the triage app's own records, last 14 days</span></h2>
+      <div class="stats-grid">
+        <div class="stats-box"><h3>Alerts per day</h3><div id="st-days" class="st-days"></div>
+          <div class="st-legend"><span class="sw sw-high"></span>High <span class="sw sw-medium"></span>Medium
+            <span class="sw sw-low"></span>Low <span class="sw sw-none"></span>no AI severity</div></div>
+        <div class="stats-box"><h3>Which alarms fire most <span class="note">last 7 days</span></h3>
+          <div id="st-noisy"></div></div>
+        <div class="stats-box"><h3>AI quality</h3><div id="st-ai"></div></div>
+        <div class="stats-box"><h3>Time to detect <span class="note">from the event to the alarm</span></h3>
+          <div id="st-detect"></div></div>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Alerts <span class="note" id="al-generated">loading...</span></h2>
       <table class="events alerts-table">

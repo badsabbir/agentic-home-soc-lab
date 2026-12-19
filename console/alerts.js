@@ -192,6 +192,84 @@
       });
   }
 
+  // ---- Numbers card (Phase 6, 2026-12-19): per day, noisiest alarms, AI quality, time to detect
+  function bar(parts, max, height) {
+    var col = el("div", "st-col");
+    col.style.height = height + "px";
+    parts.forEach(function (part) {
+      if (!part.value) { return; }
+      var seg = el("div", "st-seg " + part.cls);
+      seg.style.height = Math.max(2, Math.round(part.value / max * height)) + "px";
+      col.appendChild(seg);
+    });
+    return col;
+  }
+  function line(label, value, cls) {
+    var row = el("div", "st-row"), name = el("span", "st-label", label);
+    name.title = String(label);
+    row.appendChild(name);
+    row.appendChild(el("span", "st-value " + (cls || ""), value));
+    return row;
+  }
+  function minutes(value) {
+    if (value === null || value === undefined) { return "\u2014"; }
+    return value < 1 ? "under 1 min" : value + " min";
+  }
+  function drawStats(stats) {
+    var days = document.getElementById("st-days"), noisy = document.getElementById("st-noisy"),
+        ai = document.getElementById("st-ai"), detect = document.getElementById("st-detect");
+    [days, noisy, ai, detect].forEach(clear);
+    if (!stats) { return; }
+    if (stats.problem) {
+      days.appendChild(el("p", "warn", "Could not work out the numbers: " + stats.problem));
+      return;
+    }
+    var max = Math.max.apply(null, stats.per_day.map(function (d) { return d.total; }).concat([1]));
+    stats.per_day.forEach(function (d) {
+      var wrap = el("div", "st-day");
+      var column = bar([{ value: d.none, cls: "sw-none" }, { value: d.Low, cls: "sw-low" },
+                        { value: d.Medium, cls: "sw-medium" }, { value: d.High, cls: "sw-high" }], max, 90);
+      wrap.title = d.day + ": " + d.total + " alerts (" + d.High + " High, " + d.Medium + " Medium, " +
+                   d.Low + " Low, " + d.none + " without AI severity)";
+      wrap.appendChild(el("div", "st-num", d.total || ""));
+      wrap.appendChild(column);
+      wrap.appendChild(el("div", "st-dlabel", d.day.slice(8)));
+      days.appendChild(wrap);
+    });
+    if (!stats.noisiest.length) { noisy.appendChild(el("p", "muted", "No alerts in the last 7 days.")); }
+    var top = stats.noisiest.length ? stats.noisiest[0].count : 1;
+    stats.noisiest.forEach(function (n) {
+      var row = el("div", "st-hrow");
+      var label = el("span", "st-label st-wide", n.name);
+      label.title = n.name;
+      row.appendChild(label);
+      var track = el("span", "st-track"), fill = el("span", "st-fill");
+      fill.style.width = Math.round(n.count / top * 100) + "%";
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(el("span", "st-value", n.count));
+      noisy.appendChild(row);
+    });
+    var q = stats.ai_quality;
+    ai.appendChild(line("Reports written by the AI", q.reports));
+    ai.appendChild(line("Escalate", q.Escalate, q.Escalate ? "red" : ""));
+    ai.appendChild(line("Need more data", q["Need more data"]));
+    ai.appendChild(line("Close", q.Close));
+    ai.appendChild(line("Corrected by the code's safety rules",
+                        q.corrected + (q.corrected_pct === null ? "" : " (" + q.corrected_pct + "%)"),
+                        q.corrected ? "amber" : ""));
+    if (q.ai_failed) { ai.appendChild(line("AI failed to answer", q.ai_failed, "red")); }
+    if (q.no_playbook) { ai.appendChild(line("No playbook (AI not asked)", q.no_playbook, "amber")); }
+    var all = stats.time_to_detect_overall;
+    detect.appendChild(line("All alarms: middle value", minutes(all.median), "accent"));
+    detect.appendChild(line("Slowest", minutes(all.slowest)));
+    stats.time_to_detect.slice(0, 5).forEach(function (t) {
+      detect.appendChild(line(t.name, minutes(t.median) + " (" + t.alerts + ")"));
+    });
+    detect.appendChild(el("p", "later", "Counted to the moment the triage app received the alarm; the " +
+      "Discord card follows 1 to 3 minutes later (AI). Replays and alarms without an event time are left out."));
+  }
+
   function problem(text) {
     var host = document.getElementById("al-problem");
     clear(host);
@@ -215,6 +293,7 @@
         shown.alerts = data.alerts;
         drawTiles(data.counts);
         drawRows(data.alerts);
+        drawStats(data.stats);
       })
       .catch(function (fault) { problem(fault.message); });
   }

@@ -131,8 +131,9 @@ def get_alerts(force=False):
         if not force and _cache["data"] and time.time() - _cache["time"] < CACHE_SECONDS:
             return _cache["data"]
         try:
+            from stats import get_stats   # here, not at the top: stats.py imports this module
             data = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "counts": summary(), "alerts": recent_alerts(), "problem": None}
+                    "counts": summary(), "alerts": recent_alerts(), "stats": get_stats(), "problem": None}
         except (RuntimeError, sqlite3.Error) as problem:
             data = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "counts": None, "alerts": None, "problem": str(problem)}

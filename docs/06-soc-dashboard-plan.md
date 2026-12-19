@@ -801,8 +801,19 @@ win-target flagged in `lab.json` (`"demo": {"ssh_user": "labadmin", "group": "re
   per start (could pin one with `-paw`).
 
 ## Still to build in Phase 6 (from the original plan in the README)
-- Alerts per day by severity, top alerts, and which alarms are too noisy
-- Time to detect: from the attack to the alert
-- AI quality: Close / Escalate / Need more data, and how often the code safety rules overruled the AI
+- ~~Alerts per day by severity, top alerts, and which alarms are too noisy~~ **built 2026-12-19** (Numbers card)
+- ~~Time to detect: from the attack to the alert~~ **built 2026-12-19** (Numbers card)
+- ~~AI quality: Close / Escalate / Need more data, and how often the code safety rules overruled the AI~~ **built 2026-12-19**
+
+### The Numbers card (2026-12-19)
+On the Alerts page, between the tiles and the table. `console/stats.py` reads the triage app's database and
+report files read-only (like `alerts.py`), so it needs no Splunk search. Four boxes, last 14 days:
+- **Alerts per day**, split by the AI's severity (days with no alerts stay visible as empty).
+- **Which alarms fire most** in the last 7 days (top 6).
+- **AI quality:** reports written, Escalate / Need more data / Close, and how many the code's safety rules
+  corrected (`safety_changes` not empty), plus AI failures and "no playbook".
+- **Time to detect:** minutes from the event time in the facts (`time: ...`) to the moment the triage app
+  received the alarm. Replays (more than a day) and alarms without an event time are left out.
+Tests: `console/test_stats.py` (5). Checked in a browser with sample numbers before deploying.
 - AI reports sent back into Splunk, to chart next to the alerts
 - A full live-logs panel with filters for host, user and event type (the Overview shows recent events only)

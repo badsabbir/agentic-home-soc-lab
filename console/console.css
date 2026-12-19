@@ -461,3 +461,24 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .mx-newitem.mx-newbell:hover{background:#4d1514}
 .mx-toggle{margin-top:12px}
 .mx-note2{color:var(--muted);font-size:12.5px;margin:8px 0}
+/* Numbers card on the Alerts page (Phase 6, 2026-12-19) */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.stats-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stats-box h3{font-size:12px;font-weight:600;margin:0 0 10px}
+.stats-box h3 .note{font-weight:400;color:var(--muted);font-size:11px}
+.st-days{display:flex;align-items:flex-end;gap:4px;height:124px}
+.st-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+.st-col{width:100%;max-width:22px;display:flex;flex-direction:column-reverse;justify-content:flex-start}
+.st-seg{width:100%;border-radius:2px;margin-top:1px}
+.st-num{font-size:10px;color:var(--muted);height:13px}
+.st-dlabel{font-size:10px;color:var(--muted);margin-top:4px}
+.st-legend{font-size:10px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
+.sw-high{background:#da3633}.sw-medium{background:#db8e30}.sw-low{background:#2ea043}.sw-none{background:#4b5a58}
+.st-row,.st-hrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
+.st-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-value{font-weight:600}
+.st-value.red{color:var(--bad)}.st-value.amber{color:#ffd9a6}.st-value.accent{color:var(--accent)}
+.st-wide{flex:0 0 58%}
+.st-track{flex:1;height:7px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
+.st-fill{display:block;height:100%;background:var(--accent);border-radius:4px}
