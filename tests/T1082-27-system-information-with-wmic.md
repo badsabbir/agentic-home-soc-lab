@@ -35,3 +35,14 @@ T1036.005 Masquerading, T1059.001 Encoded PowerShell, T1087 PowerShell discovery
   re-check some day: `wmic useraccount get name` and search for it.
 - **Gap:** ten hardware/OS queries in 2 seconds (the Aurora Stealer pattern) raise nothing. Add WMIC to the
   planned "kinds of discovery" alert (gap 1 in the coverage map).
+
+## Live re-test 2026-12-19 01:46 (with T1087 v2)
+- `Invoke-AtomicTest T1082 -TestNumbers 27` + `wmic useraccount get name` on win-target as labadmin.
+- Sysmon 1: **11 WMIC.exe** (the ten Atomic queries in 2 seconds, parent cmd.exe, and `useraccount get name`,
+  parent powershell.exe).
+- **Card #59 "T1087 PowerShell discovery burst on win-target": Medium / Need more data.** ✅ Caught live.
+- The November mystery: the exact command that left no trace on 2026-11-23 is recorded now. Most likely the
+  known forwarder problem (win-target's event-log reader stopped while the service looked fine).
+- Small wording point: the card says "used PowerShell", although 10 of 11 were `wmic` from cmd.exe. The alarm's
+  name is still from version 1 (PowerShell only).
+

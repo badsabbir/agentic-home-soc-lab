@@ -234,9 +234,9 @@
     },
     {
       "techniqueID": "T1082",
-      "color": "#d29922",
-      "score": 2,
-      "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending.",
+      "color": "#2ea043",
+      "score": 3,
+      "comment": "Sysmon sees systeminfo / WMIC. One systeminfo alone stays quiet on purpose; the WMIC x10 burst would fire T1087 v3 by count on recorded data - live re-test pending. 2026-12-19: Atomic T1082-27 (10 x wmic, Aurora Stealer pattern) caught live by T1087 v2, card #59 Medium. systeminfo alone (T1082-1) still raises no alarm on purpose (one normal command).",
       "enabled": true,
       "showSubtechniques": false,
       "tactic": "discovery",
@@ -247,7 +247,7 @@
         },
         {
           "name": "status",
-          "value": "seen"
+          "value": "caught"
         }
       ]
     },

@@ -62,12 +62,12 @@ flowchart LR
   - [x] Caldera "Discovery" attack: the tool-based alarm MISSED it, so a new behaviour-based alarm (T1087 PowerShell discovery burst) was built and caught it; a fake `splunkd.exe` in the wrong folder led to the T1036.005 masquerading alarm
   - [x] Full chain end to end (7 Dec 2026): attack -> Splunk -> AI -> IRIS -> Discord -> Isolate -> Release, with two bugs found and fixed on the way
   - [x] Network scan from kali caught by Suricata and triaged automatically (10 Dec 2026)
-  - [x] The coverage map (`tests/coverage-map.md`) and an ATT&CK Navigator layer (`tests/attack-navigator-layer.json`): **26 techniques caught, 1 seen but no alarm, 1 could not run** (T1018, needs Active Directory)
+  - [x] The coverage map (`tests/coverage-map.md`) and an ATT&CK Navigator layer (`tests/attack-navigator-layer.json`): **27 techniques caught, 0 seen without an alarm, 1 could not run** (T1018, needs Active Directory)
   - [x] Discovery alarm rebuilt after live tests (PowerShell + cmd + WMIC; users / groups / credentials; sends the time and user to the AI) and Suricata alarm v2 (command-and-control vs scan, names the right machine) - 12 Dec 2026
   - [x] The remaining coverage tests (persistence, credential access, defence evasion, impact), 17-18 Dec 2026: 12 new alarms, each with its own playbook
   - [x] Alarm for clearing PowerShell history (T1070.003), 19 Dec 2026 (card #55)
   - [x] Alarm for download commands by Windows' own tools, also over HTTPS and from the internet (T1105), 19 Dec 2026 (card #57)
-  - Still open from the tests: the T1082-27 live re-test (see "Gaps found so far" in `tests/coverage-map.md`)
+  - [x] T1082-27 live re-test (ten `wmic` questions, the Aurora Stealer pattern), 19 Dec 2026 (card #59)
 - [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
@@ -231,7 +231,7 @@ Each attack technique has a code from **MITRE ATT&CK**, a free public list of th
 | T1046 | Scans the network for open doors (ports) | Yes: see [detection](detections/suricata-network-alert.md) |
 | T1071.001 | Talks to its control server over the web (command-and-control) | Yes: see [detection](detections/suricata-network-alert.md) |
 | T1070.003 | Clears PowerShell's history to hide what was typed | Yes: see [detection](detections/T1070.003-history-cleared.md) |
-| T1082 | Reads system information | Seen in the logs, no alarm yet |
+| T1082 | Reads system and hardware information (many `wmic` questions at once) | Yes: see [detection](detections/T1087-powershell-discovery-burst.md) (a single `systeminfo` alone does not alarm, on purpose) |
 | T1018 | Looks for other computers in a company network | Could not run yet: needs Active Directory |
 
 The full list, with dates and Discord card numbers, is in [tests/coverage-map.md](tests/coverage-map.md).
