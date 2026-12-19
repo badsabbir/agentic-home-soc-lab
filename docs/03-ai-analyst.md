@@ -116,7 +116,9 @@ Run with `middleware/test-playbook.sh` on ai-mw (about 1–2 minutes).
 | Severity | Medium | Medium, which matches the playbook: admin + normal parent, but "what happened next" not checked yet |
 | Recommendation | vague | still vague |
 
-**Still to improve:** it skipped triage steps 4 and 5 (what happened after the alert, other alerts on the host), the most important ones for spotting a real attack, and the recommendation points back at the playbook instead of naming the next action. Next: tighten the instructions (list every open playbook step; recommendation must be one concrete action).
+**Checked 2026-12-19, fixed:** with the version 2 rules (rule 6: "go through EVERY numbered step"), the report for card #55 listed all 4 triage steps of its playbook, in order.
+
+~~**Still to improve:** it skipped triage steps 4 and 5 (what happened after the alert, other alerts on the host), the most important ones for spotting a real attack, and the recommendation points back at the playbook instead of naming the next action. Next: tighten the instructions (list every open playbook step; recommendation must be one concrete action).~~
 
 ### Third triage: version 2 instructions (system rules + JSON schema)
 

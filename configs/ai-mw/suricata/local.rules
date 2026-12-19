@@ -7,3 +7,9 @@
 # "SSH scan OUTBOUND" rule (alert #20, 2026-12-10 23:17). "pass" = do not inspect THIS traffic only:
 # from ai-mw, to kali, on these two ports. A scan from ai-mw to anything else still alerts.
 pass tcp 192.168.50.20 any -> 192.168.50.50 [22,8888] (msg:"LAB pass: SOC Console health check of kali (ai-mw -> kali 22/8888)"; sid:9000001; rev:1;)
+
+# The lab owner's laptop (192.168.50.1, its VMware adapter) logs into kali over SSH several times in a row
+# while working. That matched the same "SSH scan OUTBOUND" rule (2003068): 4 alerts 2026-12-12 to 2026-12-18,
+# all 192.168.50.1 -> 192.168.50.50:22. Decided 2026-12-19: let ONLY laptop -> kali on SSH pass. Any other
+# SSH scan (another source, another target, another port) still alerts.
+pass tcp 192.168.50.1 any -> 192.168.50.50 22 (msg:"LAB pass: lab owner's laptop SSH to kali (192.168.50.1 -> kali 22)"; sid:9000002; rev:1;)

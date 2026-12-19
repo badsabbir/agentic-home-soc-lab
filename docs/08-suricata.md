@@ -214,6 +214,10 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
   every ~30 s without a new alert. suricata.log: last rule load 2026-12-10 23:34:43 by the running process
   (pid 13922), "2 rule files processed, 53722 rules successfully loaded, 0 rules failed" - after the last
   alert. **Closed: false positive, fixed by sid 9000001.**
+- **2026-12-19, the laptop too:** rule 2003068 over 30 days: 4 alerts 192.168.50.1 (the laptop's VMware adapter)
+  -> kali:22, 2026-12-12 to 2026-12-18, plus the 2 old ai-mw ones. Nothing from any other source. Decision: a second
+  pass rule, **sid 9000002** `pass tcp 192.168.50.1 any -> 192.168.50.50 22`. Same idea as 9000001: only that one
+  path is skipped; SSH scans from anywhere else, to anywhere else, still alert.
 
 ## Side quest: siem's disk (2026-12-10/11, after Phase 8)
 - 30 GB disk, no spare space in the partition table (no LVM reserve to grow into). At 23:46: **5.9 GB free**

@@ -792,7 +792,8 @@ win-target flagged in `lab.json` (`"demo": {"ssh_user": "labadmin", "group": "re
   Done 2026-12-17: card #31 (see `tests/coverage-map.md`, T1071.001).
 - ~~Add T1482 to the map~~ done (card #27). ~~Suricata playbook: T1595 only for scans from OUTSIDE, T1046 for inside~~ done (`playbooks/suricata-network-alert.md`).
 - ~~Gatekeeper 2-second wait on win-target~~ done: `configs/win-target/demo-agent.ps1` waits 2 s after Stop.
-- **Still open:** decide about the laptop's own SSH logins to kali tripping "SSH scan" (left visible on purpose for now).
+- ~~Decide about the laptop's own SSH logins to kali tripping "SSH scan".~~ **Decided 2026-12-19:** let only laptop -> kali SSH pass
+  (sid 9000002 in `configs/ai-mw/suricata/local.rules`, see `docs/08-suricata.md`).
 - ~~The 12 coverage tests (snapshot `before-coverage-tests` first), then update the layer file and redeploy it.~~
   All 14 tests done 2026-12-17/18; layer file updated. **Still open:** copy the updated `tests/attack-navigator-layer.json` to `~/soc-console/attack-layer.json` on ai-mw, so the MITRE page shows all 14 tests.
 - **Later:** give every Splunk alarm a `mitre` field; quieten the post-quantum SSH notice; Caldera keeps a new agent
