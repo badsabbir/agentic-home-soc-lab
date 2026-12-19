@@ -199,3 +199,27 @@ def test_history_typed_in_open_window_has_no_parent_and_is_high(app_module):
 def test_other_alerts_are_not_touched_by_the_history_rule(app_module):
     report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
     assert app_module.apply_alert_rules("T1033 Account discovery burst", report, {"parent": "x"}) == []
+
+
+DOWNLOAD = "T1105 Download command by a built-in tool"
+
+
+def test_download_from_outside_the_lab_becomes_high_escalate(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    result = {"where_from": ["secure web (HTTPS), outside the lab"], "url": "https://example.com/tool.exe"}
+    changes = app_module.apply_alert_rules(DOWNLOAD, report, result)
+    assert report["severity"] == "High" and report["decision"] == "Escalate" and len(changes) == 2
+
+
+def test_plain_download_inside_the_lab_stays_as_the_ai_said(app_module):
+    report = {"severity": "Medium", "decision": "Need more data", "questions_to_answer": ["x"]}
+    result = {"where_from": "plain web (HTTP), inside the lab", "url": "http://192.168.50.50:8000/tool.txt"}
+    assert app_module.apply_alert_rules(DOWNLOAD, report, result) == []
+    assert report["severity"] == "Medium"
+
+
+def test_one_https_download_among_several_is_enough_for_high(app_module):
+    report = {"severity": "Medium", "decision": "Escalate", "questions_to_answer": ["x"]}
+    result = {"where_from": ["plain web (HTTP), inside the lab", "secure web (HTTPS), inside the lab"]}
+    changes = app_module.apply_alert_rules(DOWNLOAD, report, result)
+    assert report["severity"] == "High" and len(changes) == 1

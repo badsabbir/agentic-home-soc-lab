@@ -93,6 +93,8 @@ ALERT_RULES = {
     "T1490 Inhibit system recovery": {"playbook": "T1490-inhibit-system-recovery.md", "min_severity": "High"},
     # 2026-12-18: gap 5 of the coverage map - Clear-History / history file / HistorySaveStyle (Caldera does it every time)
     "T1070.003 PowerShell history cleared": {"playbook": "T1070.003-history-cleared.md", "min_severity": "Medium"},
+    # 2026-12-19: gap 7 of the coverage map - download command by a built-in tool (HTTPS / internet too)
+    "T1105 Download command by a built-in tool": {"playbook": "T1105-download-command.md", "min_severity": "Medium"},
 }
 SEVERITY_ORDER = ["Low", "Medium", "High"]
 
@@ -504,6 +506,17 @@ def apply_alert_rules(alert_name: str, report: dict, result: dict) -> list:
         what_ran = " ".join(_as_list(result.get("what_ran"))).lower()
         if "consolehost_history" in what_ran or "historysavestyle" in what_ran:
             reasons.append("the history file or HistorySaveStyle was touched")
+        if reasons and report.get("severity") != "High":
+            changes.append(f"severity {report.get('severity')} -> High: {'; '.join(reasons)} (playbook)")
+            report["severity"] = "High"
+            report["severity_reason"] = "Code rule from the playbook: " + "; ".join(reasons) + "."
+        if reasons and report.get("decision") != "Escalate":
+            changes.append(f"decision {report.get('decision')} -> Escalate: playbook says Escalate unless the owner confirms a test")
+            report["decision"] = "Escalate"
+    if alert_name == "T1105 Download command by a built-in tool":
+        where_from = " ".join(_as_list(result.get("where_from"))).lower()
+        reasons = [r for r, hit in (("the download came from outside the lab", "outside the lab" in where_from),
+                                    ("the download used secure web (HTTPS)", "secure web" in where_from)) if hit]
         if reasons and report.get("severity") != "High":
             changes.append(f"severity {report.get('severity')} -> High: {'; '.join(reasons)} (playbook)")
             report["severity"] = "High"
