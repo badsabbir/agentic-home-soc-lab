@@ -66,7 +66,8 @@ flowchart LR
   - [x] Discovery alarm rebuilt after live tests (PowerShell + cmd + WMIC; users / groups / credentials; sends the time and user to the AI) and Suricata alarm v2 (command-and-control vs scan, names the right machine) - 12 Dec 2026
   - [x] The remaining coverage tests (persistence, credential access, defence evasion, impact), 17-18 Dec 2026: 12 new alarms, each with its own playbook
   - [x] Alarm for clearing PowerShell history (T1070.003), 19 Dec 2026 (card #55)
-  - Still open from the tests: an alarm for download commands over HTTPS, the T1082-27 live re-test (see "Gaps found so far" in `tests/coverage-map.md`)
+  - [x] Alarm for download commands by Windows' own tools, also over HTTPS and from the internet (T1105), 19 Dec 2026 (card #57)
+  - Still open from the tests: the T1082-27 live re-test (see "Gaps found so far" in `tests/coverage-map.md`)
 - [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
@@ -224,7 +225,7 @@ Each attack technique has a code from **MITRE ATT&CK**, a free public list of th
 | T1070.001 | Clears the Windows event logs to hide its tracks | Yes: see [detection](detections/T1070.001-event-log-cleared.md) |
 | T1562.001 | Tries to switch off Microsoft Defender (the antivirus) | Yes: see [detection](detections/T1562.001-defender-protection-off.md) |
 | T1003.001 | Tries to copy passwords out of memory (LSASS dump) | Yes: see [detection](detections/defender-threat-detected.md) |
-| T1105 | Downloads its tools (certutil, PowerShell) | Yes: certutil by the [Defender alarm](detections/defender-threat-detected.md), PowerShell by [Suricata](detections/suricata-network-alert.md) |
+| T1105 | Downloads its tools (certutil, PowerShell, curl, BITS) | Yes: the [download command alarm](detections/T1105-download-command.md) (any connection, HTTPS too), plus the [Defender alarm](detections/defender-threat-detected.md) and [Suricata](detections/suricata-network-alert.md) |
 | T1110.001 | Guesses passwords from another machine | Yes: see [detection](detections/T1110.001-password-guessing.md) |
 | T1490 | Deletes the restore copies (a ransomware warning sign) | Yes: see [detection](detections/T1490-inhibit-system-recovery.md) |
 | T1046 | Scans the network for open doors (ports) | Yes: see [detection](detections/suricata-network-alert.md) |

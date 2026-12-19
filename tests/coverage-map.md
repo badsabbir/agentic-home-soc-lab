@@ -91,6 +91,6 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    ~~Still to sort out: 5007 x47 Defender settings changes before test T1562.001.~~ **Sorted 2026-12-18:** all 47 are
    Defender housekeeping; the T1562.001 alarm matches setting names only (see `detections/T1562.001-defender-protection-off.md`).
 7. ~~**Download commands over HTTPS / internet** - only Sysmon sees them; no alarm yet (idea in T1105-7-and-29).~~
-   **Alarm built 2026-12-19:** `detections/T1105-download-command.md` (watches the command, any connection). Live test: to do.
+   **Alarm built 2026-12-19:** `detections/T1105-download-command.md` (watches the command, any connection). Live test: card #57 High / Escalate (HTTPS from the internet, 2026-12-19).
    (Plain-web PowerShell downloads are also caught by Suricata v3, card #45.)
 8. **Privacy before any demo:** win-target shows `badsa` and `Registered Owner: <my personal email>`.

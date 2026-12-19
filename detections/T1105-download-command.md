@@ -46,8 +46,15 @@ Playbook: `playbooks/T1105-download-command.md`. Triage app minimum severity: Me
 **Code rule** (`apply_alert_rules` in `middleware/main.py`): if `where_from` contains `outside the lab` or
 `secure web (HTTPS)`, the code sets High / Escalate, whatever the AI says (lesson from card #55).
 
-## Live test
-To do.
+## Live test (2026-12-19)
+By hand on win-target as labadmin, at 01:13:21: `powershell.exe -NoProfile -Command "Invoke-WebRequest -Uri
+https://www.example.com/ -OutFile $env:TEMP\example.html -UseBasicParsing"` (secure web, through the internet
+card that Suricata does not watch: the case nothing caught before).
+- **Card #57 "T1105 Download command by a built-in tool on win-target": High / Escalate.** ✅
+- Wording faults: the summary said "downloaded Invoke-WebRequest from https://www.example.com/" (the tool, not
+  the file), and the next step gave a time window of zero minutes. Playbook fixed: a fixed summary sentence
+  ("downloaded <url> with <tool>") and a 30-minute window after the download.
+- Clean-up: `Remove-Item -Path $env:TEMP\example.html` on win-target.
 
 ## Known weaknesses
 - Downloads by other programs (browser, the attacker's own tool, Caldera's agent) are not covered here: Suricata

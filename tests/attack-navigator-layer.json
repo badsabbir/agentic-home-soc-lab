@@ -375,7 +375,7 @@
       "techniqueID": "T1105",
       "color": "#2ea043",
       "score": 3,
-      "comment": "2026-12-17: certutil download PREVENTED by Defender + new 'Defender detected a threat' alarm (card #43); PowerShell iwr download (allowed by Defender) caught by Suricata v3 'download' kind (card #45). Gap: HTTPS / internet downloads - only Sysmon sees them, no alarm yet.",
+      "comment": "2026-12-17: certutil download PREVENTED by Defender + new 'Defender detected a threat' alarm (card #43); PowerShell iwr download (allowed by Defender) caught by Suricata v3 'download' kind (card #45). Gap: HTTPS / internet downloads - only Sysmon sees them, no alarm yet. 2026-12-19: new alarm 'T1105 Download command by a built-in tool' (Sysmon 1, any connection): HTTPS download from the internet caught, card #57 High / Escalate.",
       "enabled": true,
       "showSubtechniques": false,
       "tactic": "command-and-control",

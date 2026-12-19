@@ -11,9 +11,11 @@
 
 After breaking in, attackers bring their own tools onto the machine. They like Windows' own programs for this,
 because those are already there and look normal. One download command on its own can be harmless (a person
-testing something), but it is a classic first step before something worse. In the summary, always name the
-tool (`tool`), the web address (`url`), where it is (`where_from`), the user (`User`) and the program that
-started it (`parent`). If one is empty, write that it is not in the facts.
+testing something), but it is a classic first step before something worse.
+
+**Summary, written like this:** "`<User>` downloaded `<url>` with `<tool>` (`<where_from>`) on `<host>` at
+`<time>`, started by `<parent>`." The `url` is WHAT was downloaded; the `tool` is only HOW. Never write that the
+tool itself was downloaded. If a field is empty, write that it is not in the facts.
 
 `where_from` says:
 - `plain web (HTTP)` or `secure web (HTTPS)`: secure web hides the content from the network camera (Suricata)
@@ -43,9 +45,10 @@ normal work, Windows or installers. The lab's scripts and the Demo button do not
 
 1. **What, from where, by whom, when?** Read `tool`, `url`, `where_from`, `User`, `parent`, `command`, `_time`.
 2. **Where was the file saved, and was it run?** Look for `-Outfile`, `-OutFile`, `DownloadFile(..., "<path>")` in
-   `command`, then check that file in Sysmon (11 = file created, 1 = it was started):
+   `command`, then check that file in Sysmon (11 = file created, 1 = it was started). Time window: from `time` to
+   **30 minutes after** `time` (never a window of zero minutes):
    ```spl
-   index=sysmon host="<host>" (EventCode=11 OR EventCode=1) earliest=-30m "<file name>"
+   index=sysmon host="<host>" (EventCode=11 OR EventCode=1) "<file name>"
    | table _time, EventCode, Image, TargetFilename, CommandLine
    ```
 3. **Did the network see it?** Sysmon 3 (network connection) from the same program, and for plain web inside the
