@@ -37,6 +37,11 @@ secret is never typed), with exactly the same search as version 1:
 Playbook: `playbooks/health-host-silent.md`. Triage app minimum severity: Medium.
 The old alarm `Health - Host silent (no Sysmon 15 min)` is **disabled** (kept for its history).
 
+**Test 2026-12-19 03:06:** `./send-test-alert.sh health-host-silent` (modelled on the real 02:25 outage) ->
+**card #61 "Health - Host silent 15 min on win-target": Medium / Need more data**, "silent for 20 minutes since
+2026-12-19 02:25:12", next step = check SplunkForwarder and splunk-winevtlog on win-target (playbook step 2). ✅
+Still to see once: a real outage reaching Discord through the new Splunk alarm.
+
 ## Alert settings (version 1, now disabled)
 
 | Setting | Value | Why |
