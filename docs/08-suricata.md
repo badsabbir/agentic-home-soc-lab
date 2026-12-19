@@ -218,6 +218,8 @@ sudo ufw delete allow from 192.168.50.0/24 to any port 9997 proto tcp
   -> kali:22, 2026-12-12 to 2026-12-18, plus the 2 old ai-mw ones. Nothing from any other source. Decision: a second
   pass rule, **sid 9000002** `pass tcp 192.168.50.1 any -> 192.168.50.50 22`. Same idea as 9000001: only that one
   path is skipped; SSH scans from anywhere else, to anywhere else, still alert.
+  Installed 2026-12-19 ~02:35 (`suricata -T` ok, restart). Check: 4 x `ssh kali exit` from the laptop -> **0** SSH Scan
+  alerts from 192.168.50.1 in the next 15 minutes, while Suricata kept logging (http 204, ssh 6 from other machines). ✅
 
 ## Side quest: siem's disk (2026-12-10/11, after Phase 8)
 - 30 GB disk, no spare space in the partition table (no LVM reserve to grow into). At 23:46: **5.9 GB free**
