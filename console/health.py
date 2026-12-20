@@ -97,6 +97,18 @@ def assess(runs, cards, now):
             "last_card": _fmt(_stamp_time((card or {}).get("stamp"))) if card else None,
             "last_card_host": (card_host if not no_host else "none") if card else None,
         })
+    # An alarm that sent cards before but has NO run in the 24-hour log must not simply vanish
+    # (review finding 2026-12-20: a switched-off alarm would be red for a day, then gone, and the light green).
+    for name, card in cards.items():
+        if name in by_name:
+            continue
+        rows.append({
+            "name": name, "state": "retired" if name in RETIRED else "silent",
+            "why": "switched off on purpose" if name in RETIRED else "no run in 24 hours (it sent cards before)",
+            "last_run": None, "last_status": "", "runs_24h": 0, "results_24h": 0, "fired_24h": 0,
+            "held_back_24h": 0, "last_card": _fmt(_stamp_time(card.get("stamp"))),
+            "last_card_host": card.get("host") or "none",
+        })
     rows.sort(key=lambda r: (ORDER.get(r["state"], 9), r["name"].lower()))
     return rows
 

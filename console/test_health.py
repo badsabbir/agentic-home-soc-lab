@@ -133,3 +133,15 @@ def test_one_search_for_page_and_light(fresh, monkeypatch):
     health.get_health()
     assert len(calls) == 1
     assert calls[0].startswith("search index=_internal sourcetype=scheduler user=sabbir app=search earliest=-24h")
+
+
+def test_alarm_that_stopped_over_a_day_ago_does_not_vanish():
+    """Review finding: an alarm missing from the 24-hour run log but known from its cards stays red."""
+    cards = {"Gone": {"stamp": "20261210-120000", "host": "win-target"},
+             "T1087 PowerShell discovery burst": {"stamp": "20261219-014000", "host": "win-target"}}
+    rows = health.assess(runs("A", 10, 20, 3), cards, NOW)
+    gone = row(rows, "Gone")
+    assert gone["state"] == "silent" and "24 hours" in gone["why"] and gone["runs_24h"] == 0
+    assert gone["last_card"] == "2026-12-10 12:00:00"
+    assert row(rows, "T1087 PowerShell discovery burst")["state"] == "retired"
+    assert rows[0]["name"] == "Gone"

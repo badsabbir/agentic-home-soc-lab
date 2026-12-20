@@ -38,7 +38,7 @@
       stateCell.appendChild(el("span", "d-pill d-" + row.state, LABEL[row.state] || row.state));
       line.appendChild(stateCell);
       line.appendChild(el("td", "path", row.why));
-      line.appendChild(el("td", "nowrap", row.last_run + (row.last_status && row.last_status !== "success" ? " (" + row.last_status + ")" : "")));
+      line.appendChild(el("td", "nowrap", (row.last_run || "none in 24 h") + (row.last_status && row.last_status !== "success" ? " (" + row.last_status + ")" : "")));
       line.appendChild(el("td", "nowrap", row.runs_24h + " / " + row.fired_24h + " / " + row.held_back_24h));
       line.appendChild(el("td", "nowrap", row.last_card ? row.last_card + " on " + row.last_card_host : "none yet"));
       body.appendChild(line);
