@@ -871,8 +871,20 @@ New page `/logs` (lines icon in the side menu, under Hunt). `console/logs.py` + 
 - T1087 renamed to `T1087 Discovery burst` (triage app knows both names; playbook rewritten; card #66).
 
 ## Noticed 2026-12-20, for later
-- Card #62 "Suricata network alert on siem": "kali downloaded a file from siem" at 03:31:55 - not explained yet
-  (only pings ran then). Its advice pointed at Sysmon on kali, which has none.
+- ~~01:45 T1562.001 attempt without a report~~ explained 2026-12-20: held back by the alarm's pause (scheduler log, `suppressed = 1`).
+- ~~Card #62 "kali downloaded a file from siem"~~ **explained and fixed 2026-12-20:** it was one ping from kali
+  (rule 2100366 `GPL ICMP PING *NIX`, our own route check). The alarm's facts were right (`kind: other suspicious
+  traffic`); the playbook had no section for "other", so the AI borrowed the download and C2 sections.
+  - First fix (new "Other" section, playbook 7.3 -> 8.9 KB) made the AI **time out** (5-minute limit): prompt
+    2,873 tokens, 2 min 39 s just to read it, on ai-mw with 229 MB free and 520 MB in swap.
+  - Second fix: the whole playbook rewritten shorter (**5.1 KB**), every rule kept, sections Scan / Download /
+    C2 / Other, "use ONLY the section that matches kind". Replay of the same alarm -> **card #67** in ~2 minutes:
+    "kali pinged siem once (rule GPL ICMP PING *NIX)".
+- **IMPORTANT, to fix before the demo: an AI failure sends NO card.** The report says "AI failed", IRIS is marked
+  "skipped", Discord gets nothing - a real alarm would vanish silently. Likely the 3 "AI failed to answer" on the
+  Numbers card. Fix: on AI failure still create the IRIS alert / Discord card ("AI failed - a human must look").
+- ai-mw memory is tight (7 GB, model 5.6 GB, 229 MB free, swap in use): consider more RAM for ai-mw, a longer
+  AI time limit, or keeping all playbooks short (Suricata was 2x the others).
 - Alarms that sum events up with `stats` (T1033, T1087 ...) send no `_time`, so the triage app uses the moment it
   received them: their "time to detect" on the Numbers card is too short. Fix idea: send `first_seen` as the event time.
 
