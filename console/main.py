@@ -515,7 +515,7 @@ HUNT_PAGE = """<div class="shell">
 <div>
   <div class="topbar">
     <span class="chip">Account: <b>svc_console (read-only)</b></span>
-    <span class="chip">Can read: <b>sysmon, wineventlog, _internal</b></span>
+    <span class="chip">Can read: <b>sysmon, wineventlog, suricata, _internal</b></span>
     <span class="chip">Can change: <b>nothing</b></span>
     <span class="grow"></span>
     <form class="searchbox" method="get" action="/hunt" title="Search the logs - opens the Hunt page">
@@ -576,7 +576,7 @@ HUNT_PAGE = """<div class="shell">
       <div class="spl"><span class="k">The search that was sent to Splunk</span>
         <code id="h-spl">press Run and the exact search appears here</code></div>
       <p class="later">Nothing you type is sent to Splunk as it is. The console builds the search from
-        checked pieces, and the account behind it can only read sysmon, wineventlog and _internal.</p>
+        checked pieces, and the account behind it can only read sysmon, wineventlog, suricata and _internal.</p>
     </section>
 
     <section class="card">
@@ -636,7 +636,7 @@ LOGS_PAGE = (_hunt_top
     .replace('class="" href="/logs"', 'class="on" href="/logs"')
     .replace('<span class="chip">Account: <b>svc_console (read-only)</b></span>',
              '<span class="chip live" id="l-live">Live - every 15 s</span>')
-    .replace('<span class="chip">Can read: <b>sysmon, wineventlog, _internal</b></span>',
+    .replace('<span class="chip">Can read: <b>sysmon, wineventlog, suricata, _internal</b></span>',
              '<span class="chip">Sources: <b>sysmon + wineventlog + suricata</b></span>')
     .replace('<span class="chip">Can change: <b>nothing</b></span>',
              '<span class="chip">Account: <b>read-only</b></span>')
