@@ -931,4 +931,5 @@ unknown host -> time only. Hunt's new `around` value must parse as `YYYY-MM-DD H
   window's LAST minute (Windows 5379 noise at 02:00:58) and hid the moment. Fixed: around-mode keeps the 100
   events **closest** to the moment, in time order (`eval distance=abs(_time-moment) | sort 0 distance | head |
   sort 0 _time`). Proved in Splunk first: 01:46:03-01:46:19 incl. `whoami.exe` and the `cmd /c wmic ...` chain.
+  **Live 06:44:** the console button now shows the same rows (from 01:46:03).
 
