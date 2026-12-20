@@ -14,7 +14,7 @@ page (built from the Hunt page, like Live logs), `/api/detections`, and adds a "
 
 ## Global Constraints
 - Splunk search fixed: `search index=_internal sourcetype=scheduler user=sabbir app=search earliest=-24h | table _time, savedsearch_name, status, result_count, suppressed, alert_actions`
-- Memory: 120 seconds; one health search at a time (lock); status-bar light uses the same memory, never its own search.
+- Memory: 120 seconds; one health search at a time (lock); the status-bar light calls `get_health()` too, so the page and the light share ONE search every 2 minutes at most.
 - Silent = last run older than `max(20 min, 2.5 x median gap between this alarm's runs)`, or last run status != "success".
 - No-host = the alarm's newest row in `alerts` (triage.db) has host NULL, "" or "None".
 - RETIRED = {"T1087 PowerShell discovery burst"} -> state "retired", never red.
@@ -37,7 +37,7 @@ page (built from the Hunt page, like Live logs), `/api/detections`, and adds a "
 **Interfaces:** Produces `assess(runs: list[dict], cards: dict[str, dict], now: datetime) -> list[dict]` (rows:
 `name, state, why, last_run, last_status, results_24h, runs_24h, fired_24h, held_back_24h, last_card, last_card_host`),
 `get_health(force: bool=False) -> dict` (`{"rows": [...], "checked_at": str, "problem": str|None}`),
-`status_light() -> tuple[str, str]` (state, detail) reading only the memory (state "unknown" if empty).
+`status_light() -> tuple[str, str]` (state, detail) built from `get_health()` (memory or one fresh search).
 
 - [ ] Step 1: tests `test_regular_alarm_is_ok`, `test_alarm_quiet_for_25_min_every_10_is_silent`,
   `test_alarm_every_5_min_quiet_for_15_is_silent` (2.5x gap > 20 min floor? 12.5 < 20 -> uses 20: quiet 25 -> silent, quiet 15 -> ok),
