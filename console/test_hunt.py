@@ -52,3 +52,16 @@ def test_link_for_an_unknown_or_odd_host_is_time_only():
     for host in (None, "None", "unknown host", "evil host; | delete"):
         link = alerts.jump(host, "", "20261220-053000")
         assert link["host"] is None and link["ip"] is None
+
+
+def test_around_keeps_the_events_closest_to_the_moment_not_the_newest():
+    """Live 2026-12-20: with "head 100" the window's LAST minute (noise 5379 at 02:00:58) filled the table and
+    the moment itself (01:46:18) was not shown. Around-mode must keep the closest events, in time order."""
+    spl, _ = hunt.build({"around": "2026-12-19 01:46:18", "limit": "100"})
+    e = epoch("2026-12-19 01:46:18")
+    assert f"| eval distance=abs(_time-{e}) | sort 0 distance | head 100 | sort 0 _time | table" in spl
+
+
+def test_normal_hunt_still_shows_the_newest():
+    spl, _ = hunt.build({"range": "1h", "limit": "50"})
+    assert "| head 50 | table" in spl and "distance" not in spl

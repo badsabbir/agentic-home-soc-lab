@@ -46,6 +46,9 @@ def build(form):
     index = INDEXES.get(form.get("index") or "both")
     if index is None:
         return None, "Unknown index."
+    limit = LIMITS.get(str(form.get("limit") or "100"))
+    if limit is None:
+        return None, "Unknown result limit."
     around = (form.get("around") or "").strip()
     if around:
         try:
@@ -54,14 +57,15 @@ def build(form):
             return None, "That is not a date and time (expected 2026-12-20 04:20:38)."
         middle = int(time.mktime(moment.timetuple()))
         when = f"earliest={middle - AROUND_SECONDS} latest={middle + AROUND_SECONDS}"
+        # the events CLOSEST to the moment, then in time order (live 2026-12-20: "head" kept only the window's
+        # last minute of noise and hid the moment itself)
+        pick = f"| eval distance=abs(_time-{middle}) | sort 0 distance | head {limit} | sort 0 _time"
     else:
         window = RANGES.get(form.get("range") or "24h")
         if window is None:
             return None, "Unknown time range."
         when = f"earliest={window}"
-    limit = LIMITS.get(str(form.get("limit") or "100"))
-    if limit is None:
-        return None, "Unknown result limit."
+        pick = f"| head {limit}"
 
     parts = [index if index.startswith("(") else f"index={index}"]
 
@@ -93,8 +97,7 @@ def build(form):
             return None, "That keyword was only quotes or backslashes."
         parts.append(f'"{cleaned}"')
 
-    search = ("search " + " ".join(parts) + f" {when}"
-              f" | head {limit} | table " + ", ".join(COLUMNS))
+    search = ("search " + " ".join(parts) + f" {when} {pick} | table " + ", ".join(COLUMNS))
     return search, None
 
 
