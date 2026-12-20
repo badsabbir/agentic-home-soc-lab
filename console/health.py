@@ -1,0 +1,146 @@
+"""Detection health page for the SOC Console (2026-12-20).
+
+"Is my alarm actually working?" One row per Splunk alarm: when it last ran, whether that run worked, how many
+runs / cards / held-back runs in 24 hours, and the alarm's last card in the triage app.
+
+Two read-only sources, nothing typed by a user reaches either:
+  Splunk's own run log   one FIXED search (below), kept 2 minutes, shared by the page and the status light,
+                         so the read-only account's 3-search limit stays safe
+  the triage database    read-only, as on the Alerts page (alerts._connect)
+
+States (worst first):
+  silent   no run for longer than max(20 min, 2.5 x this alarm's usual gap), or its last run did not succeed
+  no-host  its newest card had no host (2026-12-20, card #65: a broken copy of an alarm sent its own settings)
+  ok
+  retired  switched off on purpose (RETIRED below) - shown grey, never red
+If Splunk does not answer, there are no rows and the light is "unknown": never green when we cannot tell.
+"""
+import statistics
+import threading
+import time
+from datetime import datetime, timedelta
+
+import alerts
+from status import splunk_search
+
+SEARCH = ("search index=_internal sourcetype=scheduler user=sabbir app=search earliest=-24h"
+          " | table _time, savedsearch_name, status, result_count, suppressed, alert_actions")
+MEMORY_SECONDS = 120
+FLOOR = timedelta(minutes=20)
+RHYTHM = 2.5
+RETIRED = {"T1087 PowerShell discovery burst"}      # switched off 2026-12-20, renamed "T1087 Discovery burst"
+ORDER = {"silent": 0, "no-host": 1, "ok": 2, "retired": 3}
+
+_memory = {"at": 0.0, "data": None}
+_lock = threading.Lock()
+
+
+def _now():
+    return datetime.now()
+
+
+def _when(text):
+    """Splunk's 2026-12-20T05:30:00.930+01:00 -> a plain local datetime (the console runs in the same zone)."""
+    return datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")
+
+
+def _fmt(moment):
+    return moment.strftime("%Y-%m-%d %H:%M:%S") if moment else None
+
+
+def _stamp_time(stamp):
+    try:
+        return datetime.strptime(stamp, "%Y%m%d-%H%M%S")
+    except (TypeError, ValueError):
+        return None
+
+
+def assess(runs, cards, now):
+    """Scheduler rows + {alarm: {"stamp", "host"}} -> one row per alarm, worst first."""
+    by_name = {}
+    for run in runs:
+        try:
+            moment = _when(run.get("_time", ""))
+        except ValueError:
+            continue
+        by_name.setdefault(run.get("savedsearch_name") or "?", []).append((moment, run))
+
+    rows = []
+    for name, items in by_name.items():
+        items.sort(key=lambda pair: pair[0], reverse=True)
+        last_time, last = items[0]
+        gaps = [(a - b).total_seconds() for (a, _), (b, _) in zip(items, items[1:]) if a > b]
+        allowed = max(FLOOR, timedelta(seconds=RHYTHM * statistics.median(gaps))) if gaps else FLOOR
+        card = cards.get(name)
+        card_host = (card or {}).get("host")
+        no_host = card is not None and str(card_host or "").strip() in ("", "None", "null")
+
+        if name in RETIRED:
+            state, why = "retired", "switched off on purpose"
+        elif last.get("status") != "success":
+            state, why = "silent", f"last run: {last.get('status') or 'no status'}"
+        elif now - last_time > allowed:
+            minutes = int((now - last_time).total_seconds() // 60)
+            state, why = "silent", f"no run for {minutes} min (allowed {int(allowed.total_seconds() // 60)})"
+        elif no_host:
+            state, why = "no-host", "its last card had no host - check the alarm's search"
+        else:
+            state, why = "ok", "running"
+
+        rows.append({
+            "name": name, "state": state, "why": why,
+            "last_run": _fmt(last_time), "last_status": last.get("status") or "",
+            "runs_24h": len(items),
+            "results_24h": sum(int(r.get("result_count") or 0) for _, r in items if str(r.get("result_count") or "0").isdigit()),
+            "fired_24h": sum(1 for _, r in items if "webhook" in (r.get("alert_actions") or "")),
+            "held_back_24h": sum(1 for _, r in items if str(r.get("suppressed")) == "1"),
+            "last_card": _fmt(_stamp_time((card or {}).get("stamp"))) if card else None,
+            "last_card_host": (card_host if not no_host else "none") if card else None,
+        })
+    rows.sort(key=lambda r: (ORDER.get(r["state"], 9), r["name"].lower()))
+    return rows
+
+
+def newest_cards():
+    """{alarm name: {"stamp", "host"}} of each alarm's newest card, from the triage database (read-only)."""
+    with alerts._connect() as connection:
+        found = connection.execute(
+            "SELECT a.alert_name, a.stamp, a.host FROM alerts a JOIN (SELECT alert_name, MAX(stamp) s FROM alerts"
+            " GROUP BY alert_name) m ON a.alert_name = m.alert_name AND a.stamp = m.s").fetchall()
+    return {r["alert_name"]: {"stamp": r["stamp"], "host": r["host"]} for r in found}
+
+
+def get_health(force=False):
+    with _lock:
+        if not force and _memory["data"] and time.time() - _memory["at"] < MEMORY_SECONDS:
+            return _memory["data"]
+        checked = _fmt(_now())
+        try:
+            runs = splunk_search(SEARCH, timeout=45)
+        except (RuntimeError, OSError) as trouble:
+            data = {"rows": [], "checked_at": checked, "cards_problem": None,
+                    "problem": str(trouble) if isinstance(trouble, RuntimeError) else "Splunk did not answer on port 8089."}
+        else:
+            try:
+                cards, cards_problem = newest_cards(), None
+            except Exception as trouble:        # a missing or busy database must not hide the run log
+                cards, cards_problem = {}, f"triage database: {trouble}"
+            data = {"rows": assess(runs, cards, _now()), "checked_at": checked,
+                    "cards_problem": cards_problem, "problem": None}
+        _memory.update(at=time.time(), data=data)
+        return data
+
+
+def status_light():
+    """(state, detail) for the status bar's "Detections" light. Uses the same 2-minute memory as the page."""
+    data = get_health()
+    if data["problem"]:
+        return "unknown", f"cannot tell: {data['problem']}"
+    rows = [r for r in data["rows"] if r["state"] != "retired"]
+    silent = [r["name"] for r in rows if r["state"] == "silent"]
+    if silent:
+        return "fail", f"{len(silent)} silent: " + ", ".join(silent[:3]) + (" ..." if len(silent) > 3 else "")
+    if not rows:
+        return "unknown", "no alarm runs seen in 24 hours"
+    no_host = sum(1 for r in rows if r["state"] == "no-host")
+    return "ok", f"{len(rows)} alarm(s) running, 0 silent" + (f", {no_host} card(s) without a host" if no_host else "")
