@@ -23,8 +23,19 @@ from datetime import datetime, timedelta
 import alerts
 from status import splunk_search
 
-SEARCH = ("search index=_internal sourcetype=scheduler user=sabbir app=search earliest=-24h"
-          " | table _time, savedsearch_name, status, result_count, suppressed, alert_actions")
+# 2026-12-20, first live run: "sourcetype=scheduler user=sabbir app=search" found NOTHING for the read-only
+# account (as admin it worked) - those fields come from settings that account does not get. The account CAN read
+# the lines (Hunt test: index=_internal "savedsearch_name", 24 h). So: find the lines by the word, and pull every
+# value out with an explicit pattern (rex), depending on no extraction setting at all.
+SEARCH = ('search index=_internal "savedsearch_name" earliest=-24h'
+          ' | rex "savedsearch_name=\\"(?<savedsearch_name>[^\\"]*)\\""'
+          ' | rex "\\buser=\\"?(?<owner>[^\\",]+)"'
+          ' | rex "\\bstatus=(?<status>[a-z_]+)"'
+          ' | rex "\\bresult_count=(?<result_count>\\d+)"'
+          ' | rex "\\bsuppressed=(?<suppressed>\\d+)"'
+          ' | rex "\\balert_actions=\\"(?<alert_actions>[^\\"]*)\\""'
+          ' | search owner="sabbir" savedsearch_name=*'
+          ' | table _time, savedsearch_name, status, result_count, suppressed, alert_actions')
 MEMORY_SECONDS = 120
 FLOOR = timedelta(minutes=20)
 RHYTHM = 2.5

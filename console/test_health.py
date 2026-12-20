@@ -132,7 +132,8 @@ def test_one_search_for_page_and_light(fresh, monkeypatch):
     health.status_light()
     health.get_health()
     assert len(calls) == 1
-    assert calls[0].startswith("search index=_internal sourcetype=scheduler user=sabbir app=search earliest=-24h")
+    assert calls[0].startswith('search index=_internal "savedsearch_name" earliest=-24h')
+    assert 'search owner="sabbir"' in calls[0]           # only the lab owner's alarms, not Splunk's own searches
 
 
 def test_alarm_that_stopped_over_a_day_ago_does_not_vanish():

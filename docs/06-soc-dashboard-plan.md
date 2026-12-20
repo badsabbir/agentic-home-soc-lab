@@ -906,7 +906,12 @@ New page `/detections` (pulse icon under Live logs). `console/health.py` + `heal
 - New status-bar light **Detections** (red when an alarm is silent), run AFTER the other checks so the status
   bar keeps to one Splunk search at a time; same 2-minute memory as the page.
 - Bug caught in the browser test: `main.py` has a `/health` function called `health`, which hid the module
-  -> imported as `detection_health`. Tests: `console/test_health.py` (15). Live check: still to do.
+  -> imported as `detection_health`. Tests: `console/test_health.py` (16).
+- **First live run 06:12: all 20 alarms "silent".** Same search as admin = 21 alarms running; the read-only
+  account got NOTHING, but could read the lines (Hunt: `index=_internal "savedsearch_name"`, 24 h = 100 rows).
+  So `sourcetype=scheduler user=sabbir app=search` relies on field settings that account does not get. Fixed:
+  find the lines by the word `savedsearch_name` and pull each value out with `rex`; keep only `owner="sabbir"`.
+  Proved in Splunk first: 21 alarms, 23/45/14/9 runs, all success.
 
 ## "Show the logs around this" (2026-12-20)
 Alerts drawer button -> Hunt, filled in and run: 15 minutes either side of the alarm's event time (the `time:`
