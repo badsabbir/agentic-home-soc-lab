@@ -60,7 +60,7 @@ index=suricata src_ip="<src_ip>" earliest=-1h | stats count, dc(dest_ip) as targ
 3. **Did the target answer?** Real conversations between the two:
    `index=suricata event_type!=alert ((src_ip="<src_ip>" dest_ip="<dest_ip>") OR (src_ip="<dest_ip>" dest_ip="<src_ip>")) earliest=-1h`
    Only if `sends_sysmon` is "yes": `index=sysmon host="<host>" EventCode=3 (SourceIp="<src_ip>" OR DestinationIp="<src_ip>") earliest=-1h`
-4. **Anything on `host` afterwards?** New programs, files, registry changes, other alerts in the next hour.
+4. **Anything on `host` afterwards?** New programs, files and other alerts in the next hour (registry changes only on win-target: the Linux machines have no registry).
 5. **Has this source done this before?** Same `src_ip`, last 7 days.
 
 ## Decide
