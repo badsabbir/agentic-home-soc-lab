@@ -39,7 +39,8 @@ SEARCH = ('search index=_internal "savedsearch_name" earliest=-24h'
 MEMORY_SECONDS = 120
 FLOOR = timedelta(minutes=20)
 RHYTHM = 2.5
-RETIRED = {"T1087 PowerShell discovery burst"}      # switched off 2026-12-20, renamed "T1087 Discovery burst"
+RETIRED = {"T1087 PowerShell discovery burst",     # switched off 2026-12-20, renamed "T1087 Discovery burst"
+           "test with secret"}                     # a one-off test alarm (2026-11-25), never a real Splunk alarm
 ORDER = {"silent": 0, "no-host": 1, "ok": 2, "retired": 3}
 
 _memory = {"at": 0.0, "data": None}
