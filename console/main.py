@@ -20,6 +20,7 @@ from ask import ask as ask_ai, forget as forget_chat, history as chat_history, n
 from cases import get_cases
 from isolation import get_decisions
 from hunt import run as run_hunt
+import health as detection_health   # not "health": main.py has a /health function of that name
 import logs as live_logs
 from iplookup import lookup, recent_lookups
 from overview import get_overview
@@ -118,6 +119,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -287,6 +289,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -404,6 +407,7 @@ IP_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -507,6 +511,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -682,6 +687,40 @@ LOGS_PAGE = (_hunt_top
 </div>
 """ + _hunt_bot.replace('/static/hunt.js', '/static/logs.js'))
 
+
+# Detection health page: built from the Hunt page like Live logs, so the rail, top bar and chat stay the same.
+DETECTIONS_PAGE = (_hunt_top
+    .replace('class="on" href="/hunt"', 'class="" href="/hunt"')
+    .replace('class="" href="/detections"', 'class="on" href="/detections"')
+    .replace('<span class="chip">Account: <b>svc_console (read-only)</b></span>',
+             '<span class="chip">Source: <b>Splunk run log + triage app</b></span>')
+    .replace('<span class="chip">Can read: <b>sysmon, wineventlog, suricata, _internal</b></span>',
+             '<span class="chip">Window: <b>last 24 hours</b></span>')
+    .replace('<span class="chip">Can change: <b>nothing</b></span>',
+             '<span class="chip">Refresh: <b>every 2 minutes</b></span>')
+    + """  <div class="alertwrap">
+    <section class="card">
+      <h2>Detection health <span class="note" id="d-note"></span></h2>
+      <div class="d-tiles" id="d-tiles"></div>
+      <div class="scroll">
+        <table class="events det-table">
+          <thead><tr><th>Alarm</th><th>State</th><th>Why</th><th>Last run</th>
+            <th title="runs / cards sent / held back by the pause, last 24 hours">Runs / fired / held back</th>
+            <th>Last card</th></tr></thead>
+          <tbody id="d-body"></tbody>
+        </table>
+      </div>
+      <p class="later">Is every alarm still working? <b>Silent</b> = no run for longer than 20 minutes or 2.5 times
+        its own usual gap, or its last run failed. <b>No host</b> = its last card had no host (a sign its search is
+        wrong). <b>Retired</b> = switched off on purpose. One fixed search of Splunk's run log, shared with the
+        status bar's Detections light, at most once every 2 minutes.</p>
+    </section>
+  </div>
+
+</div>
+</div>
+""" + _hunt_bot.replace('/static/hunt.js', '/static/health.js'))
+
 CASES_PAGE = """<div class="shell">
 <nav class="rail">
   <div class="logo">S</div>
@@ -692,6 +731,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -787,6 +827,7 @@ HOSTS_PAGE = """<div class="shell">
   <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -885,6 +926,7 @@ MITRE_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="on" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -984,6 +1026,7 @@ ADMIN_PAGE = """<div class="shell">
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
   <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
+  <a class="" href="/detections" title="Detection health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -1301,6 +1344,20 @@ def api_logs(request: Request, type: str = Form("all"), host: str = Form(""), us
     if not logged_in(request):
         return JSONResponse({"error": "login required"}, status_code=401)
     return live_logs.run({"type": type, "host": host, "user": user, "range": range, "limit": limit})
+
+
+@app.get("/detections")
+def detections_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Detection health", DETECTIONS_PAGE, with_status=True)
+
+
+@app.get("/api/detections")
+def api_detections(request: Request, refresh: bool = False):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return detection_health.get_health(force=refresh)
 
 
 @app.get("/ip-lookup")
@@ -1621,6 +1678,7 @@ STATIC_FILES = {"status.js": "application/javascript",
                 "iplookup.js": "application/javascript",
                 "hunt.js": "application/javascript",
                 "logs.js": "application/javascript",
+                "health.js": "application/javascript",
                 "bubble.js": "application/javascript",
                 "cases.js": "application/javascript",
                 "hosts.js": "application/javascript",

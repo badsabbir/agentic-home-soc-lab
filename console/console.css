@@ -495,3 +495,18 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .logs-table tr.fresh td{animation:lgfresh 4s ease-out}
 @keyframes lgfresh{from{background:rgba(63,185,160,.22)}to{background:transparent}}
 @media (prefers-reduced-motion:reduce){.chip.live::before,.logs-table tr.fresh td{animation:none}}
+
+/* Detection health page (2026-12-20) */
+.d-tiles{display:flex;gap:12px;margin:4px 0 14px}
+.d-tile{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:110px}
+.d-tile b{display:block;font-size:22px}
+.d-tile span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.d-tile.d-silent b{color:#ff7b72} .d-tile.d-no-host b{color:#e3b341} .d-tile.d-ok b{color:var(--accent)}
+.d-tile.d-retired b{color:var(--unknown)}
+.d-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.d-pill.d-silent{background:rgba(218,54,51,.18);color:#ff7b72}
+.d-pill.d-no-host{background:rgba(227,179,65,.16);color:#e3b341}
+.d-pill.d-ok{background:rgba(46,160,67,.16);color:#56d364}
+.d-pill.d-retired{background:rgba(110,118,129,.18);color:var(--muted)}
+.det-table tr.d-retired td{opacity:.55}
+.det-table td.nowrap{white-space:nowrap}

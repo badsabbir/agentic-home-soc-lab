@@ -171,6 +171,16 @@ def check_kali():
     return [result("kali", "ok", "VM up, Caldera listening on 8888")]
 
 
+def check_detections():
+    """Are all Splunk alarms still running? (Detection health page, same 2-minute memory.)"""
+    import health      # here, not at the top: health imports this module
+    try:
+        state, detail = health.status_light()
+    except Exception as trouble:       # a bug here must show as unknown, never hide the other checks
+        return [result("Detections", "unknown", f"cannot tell: {trouble}")]
+    return [result("Detections", state, detail)]
+
+
 def get_status(force=False):
     """Run all checks at the same time; reuse the last answer if it is younger than CACHE_SECONDS."""
     with _lock:
@@ -181,6 +191,9 @@ def get_status(force=False):
         checks = [check_splunk_and_logs, check_triage_and_ai, check_iris, check_bot, check_kali]
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             results = [r for group in pool.map(lambda check: check(), checks) for r in group]
+        # After the others, not beside them: the read-only account may run 3 searches at a time and the
+        # Overview uses 2, so the status bar keeps to ONE at a time. Usually answered from the 2-minute memory.
+        results += check_detections()
         online = all(r["state"] == "ok" for r in results)
         data = {"overall": "online" if online else "not online",
                 "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

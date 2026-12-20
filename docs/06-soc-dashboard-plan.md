@@ -896,3 +896,15 @@ New page `/logs` (lines icon in the side menu, under Hunt). `console/logs.py` + 
 - Alarms that sum events up with `stats` (T1033, T1087 ...) send no `_time`, so the triage app uses the moment it
   received them: their "time to detect" on the Numbers card is too short. Fix idea: send `first_seen` as the event time.
 
+## Detection health page (2026-12-20)
+New page `/detections` (pulse icon under Live logs). `console/health.py` + `health.js`; design and plan in
+`docs/superpowers/`. One row per Splunk alarm from Splunk's run log (`index=_internal sourcetype=scheduler`,
+24 h, ONE fixed search kept 2 minutes) + each alarm's newest card from the triage database (read-only).
+- **Silent** (red): no run for longer than max(20 min, 2.5 x its own usual gap), or the last run failed.
+- **No host** (yellow): its newest card had no host (the card #65 case). **Retired** (grey): `T1087 PowerShell
+  discovery burst`. Splunk not answering = "cannot tell", never green.
+- New status-bar light **Detections** (red when an alarm is silent), run AFTER the other checks so the status
+  bar keeps to one Splunk search at a time; same 2-minute memory as the page.
+- Bug caught in the browser test: `main.py` has a `/health` function called `health`, which hid the module
+  -> imported as `detection_health`. Tests: `console/test_health.py` (15). Live check: still to do.
+
