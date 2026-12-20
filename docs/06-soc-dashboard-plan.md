@@ -912,6 +912,11 @@ New page `/detections` (pulse icon under Live logs). `console/health.py` + `heal
   So `sourcetype=scheduler user=sabbir app=search` relies on field settings that account does not get. Fixed:
   find the lines by the word `savedsearch_name` and pull each value out with `rex`; keep only `owner="sabbir"`.
   Proved in Splunk first: 21 alarms, 23/45/14/9 runs, all success.
+- **Still 0 runs after that.** A step-by-step test AS the read-only account (one-off script on ai-mw) showed 529
+  run-log lines arriving fine - the console threw them away: Splunk's export writes `_time` as
+  `2026-12-20 04:30:02.591 CET` (space), the code only read `2026-12-20T04:30:02` (T) and skipped every other row
+  **silently**. Fixed: both forms read; rows that arrive but cannot be read now give "cannot tell", never "0 runs".
+  Lesson: fake test data must be copied from a REAL line (the T form came from my own fake data).
 
 ## "Show the logs around this" (2026-12-20)
 Alerts drawer button -> Hunt, filled in and run: 15 minutes either side of the alarm's event time (the `time:`

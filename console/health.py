@@ -52,8 +52,17 @@ def _now():
 
 
 def _when(text):
-    """Splunk's 2026-12-20T05:30:00.930+01:00 -> a plain local datetime (the console runs in the same zone)."""
-    return datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")
+    """Splunk's time -> a plain local datetime (the console runs in the same zone). The export sends
+    '2026-12-20 04:30:02.591 CET' (seen live 2026-12-20); the T form 2026-12-20T04:30:02... is read too."""
+    return datetime.strptime(text[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S")
+
+
+def _readable(text):
+    try:
+        _when(text)
+        return True
+    except ValueError:
+        return False
 
 
 def _fmt(moment):
@@ -149,8 +158,13 @@ def get_health(force=False):
                 cards, cards_problem = newest_cards(), None
             except Exception as trouble:        # a missing or busy database must not hide the run log
                 cards, cards_problem = {}, f"triage database: {trouble}"
-            data = {"rows": assess(runs, cards, _now()), "checked_at": checked,
-                    "cards_problem": cards_problem, "problem": None}
+            readable = [r for r in runs if _readable(r.get("_time", ""))]
+            if runs and not readable:      # never turn "could not read it" into "0 runs" (live bug 2026-12-20)
+                data = {"rows": [], "checked_at": checked, "cards_problem": cards_problem,
+                        "problem": f"cannot read the run log's times (e.g. {runs[0].get('_time', '')[:40]!r})"}
+            else:
+                data = {"rows": assess(readable, cards, _now()), "checked_at": checked,
+                        "cards_problem": cards_problem, "problem": None}
         _memory.update(at=time.time(), data=data)
         return data
 

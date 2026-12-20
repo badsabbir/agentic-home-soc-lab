@@ -146,3 +146,21 @@ def test_alarm_that_stopped_over_a_day_ago_does_not_vanish():
     assert gone["last_card"] == "2026-12-10 12:00:00"
     assert row(rows, "T1087 PowerShell discovery burst")["state"] == "retired"
     assert rows[0]["name"] == "Gone"
+
+
+def test_real_splunk_time_format_is_read():
+    """Live 2026-12-20: Splunk's export sends '2026-12-20 04:30:02.591 CET' (space, zone name), not the T form."""
+    real = [{"_time": "2026-12-20 05:50:02.591 CET", "savedsearch_name": "T1105 Download command by a built-in tool",
+             "status": "success", "result_count": "0", "suppressed": "0", "alert_actions": ""},
+            {"_time": "2026-12-20 05:40:01.544 CET", "savedsearch_name": "T1105 Download command by a built-in tool",
+             "status": "success", "result_count": "0", "suppressed": "0", "alert_actions": ""}]
+    r = row(health.assess(real, {}, NOW), "T1105 Download command by a built-in tool")
+    assert r["state"] == "ok" and r["runs_24h"] == 2 and r["last_run"] == "2026-12-20 05:50:02"
+
+
+def test_rows_whose_times_cannot_be_read_are_never_shown_as_zero_runs(fresh, monkeypatch):
+    bad = [{"_time": "yesterday-ish", "savedsearch_name": "A", "status": "success"}]
+    monkeypatch.setattr(health, "splunk_search", lambda q, timeout=20: bad)
+    data = health.get_health(force=True)
+    assert data["problem"] and "time" in data["problem"]
+    assert health.status_light()[0] == "unknown"
