@@ -1,14 +1,14 @@
-# Playbook: PowerShell discovery burst (T1087)
+# Playbook: Discovery burst (T1087)
 
-**Alert:** `T1087 PowerShell discovery burst` (Splunk, every 10 minutes)
-**Fires when:** one host runs 2 or more different kinds of discovery through PowerShell within 10 minutes (accounts, processes, shares, system/network).
-**MITRE ATT&CK:** T1087 Account Discovery, T1057 Process Discovery, T1135 Network Share Discovery, T1016/T1482 System/Domain Discovery, run via T1059.001 PowerShell.
+**Alert:** `T1087 Discovery burst` (Splunk, every 10 minutes; called `T1087 PowerShell discovery burst` before 2026-12-20)
+**Fires when:** one host runs 2 or more different kinds of discovery, or 10 or more discovery commands, within 10 minutes (accounts, processes, shares, system/network). It watches PowerShell, cmd.exe, WMIC and built-in tools such as `net`, `whoami`, `systeminfo`, `tasklist`, `ipconfig`, `nltest`.
+**MITRE ATT&CK:** T1087 Account Discovery, T1057 Process Discovery, T1135 Network Share Discovery, T1016/T1482 System/Domain Discovery, often run via T1059.001 PowerShell, T1059.003 cmd or T1047 WMI.
 
 ## What it means
 
-Someone used PowerShell to look around the machine in several ways quickly: who the accounts are, what is running, what network folders exist, and what domain or network it is on.
+Someone looked around the machine in several ways quickly, with PowerShell, cmd, WMIC or Windows' own small tools: who the accounts are, what is running, what network folders exist, and what domain or network it is on.
 
-Attackers do this in the **first minutes after getting in**, to understand where they landed and what to steal next. They prefer PowerShell because it does this **without launching the obvious tools** (`whoami.exe`, `net.exe`), so tool-based alerts miss it. This detection was built after a Caldera attack walked past the tool-based T1033 alert.
+Attackers do this in the **first minutes after getting in**, to understand where they landed and what to steal next. Some use PowerShell to do this **without launching the obvious tools** (`whoami.exe`, `net.exe`); others run many small built-in tools in a row (for example ten `wmic` questions in 2 seconds, the Aurora Stealer pattern). This detection was built after a Caldera attack walked past the tool-based T1033 alert. **Read the facts for which program really ran** (the `tools` / programs list): do not assume PowerShell.
 
 ## Normal or suspicious?
 
@@ -26,9 +26,9 @@ Attackers do this in the **first minutes after getting in**, to understand where
 
 ## Triage steps
 
-1. **Who started it?** Look at the parent of the PowerShell processes. A program running from a user, temp or odd folder (not `System32` or Program Files) is a strong sign of an agent:
+1. **Who started it?** Look at the parent of the discovery commands (PowerShell, cmd or wmic). A program running from a user, temp or odd folder (not `System32` or Program Files) is a strong sign of an agent:
    ```spl
-   index=sysmon host="<host>" EventCode=1 (Image="*\\powershell.exe") earliest=-30m
+   index=sysmon host="<host>" EventCode=1 (Image="*\\powershell.exe" OR Image="*\\cmd.exe" OR Image="*\\WMIC.exe" OR Image="*\\net.exe" OR Image="*\\whoami.exe" OR Image="*\\systeminfo.exe") earliest=-30m
    | table _time, User, ParentImage, Image, CommandLine
    | sort _time
    ```

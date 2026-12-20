@@ -10,11 +10,13 @@ Full step-by-step runbook: build order SIEM → Windows target → AI & Middlewa
 
 ## Checklist
 
-- [ ] Each VM pings the SIEM at 192.168.50.30
-- [ ] Each VM pings 1.1.1.1 through NAT
-- [ ] One default route per VM, via the NAT card
-- [ ] No bridged adapters
-- [ ] `base-clean` snapshot on all five VMs
+- [x] Each VM pings the SIEM at 192.168.50.30 (2026-12-20: siem, ai-mw, case-bot, kali by ping; win-target proven by its forwarder sending to the SIEM every day)
+- [x] Each VM pings 1.1.1.1 through NAT (2026-12-20: the four Linux VMs by ping; win-target proven by the T1105 internet download test, card #57)
+- [x] One default route per VM, via the NAT card (2026-12-20: all five have exactly one, via 192.168.10.2 on the NAT card - win-target checked with Get-NetRoute)
+- [x] No bridged adapters (2026-12-20: all five .vmx files have only `nat` + `custom` = VMnet2)
+- [x] A clean base snapshot on all five VMs (checked 2026-12-20 with `vmrun listSnapshots`; the names differ from
+      the plan's `base-clean`): siem `Zero Baseline`, ai-mw `Zero Baseline` + `After net config`,
+      case-bot `Base after net config`, win-target `Zero Baseline`, kali `Zero Baseline` + `After net config`
 
 ## Notes
 

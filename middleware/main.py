@@ -65,6 +65,9 @@ for folder in (ALERTS_DIR, REPORTS_DIR, PLAYBOOKS_DIR, DATA_DIR):
 ALERT_RULES = {
     "T1033 Account discovery burst": {"playbook": "T1033-account-discovery.md", "min_severity": "Medium"},
     "T1059.001 Encoded PowerShell": {"playbook": "T1059.001-encoded-powershell.md", "min_severity": "High"},
+    # 2026-12-20: renamed in Splunk to "T1087 Discovery burst" (since v2 it watches PowerShell, cmd, WMIC and
+    # built-in tools, not only PowerShell). The old name stays so replays of old alarms still find the playbook.
+    "T1087 Discovery burst": {"playbook": "T1087-powershell-discovery.md", "min_severity": "Medium"},
     "T1087 PowerShell discovery burst": {"playbook": "T1087-powershell-discovery.md", "min_severity": "Medium"},
     "T1036.005 Masquerading splunkd.exe (wrong path)": {"playbook": "T1036.005-masquerading.md", "min_severity": "High"},
     # Phase 8: Suricata (network camera on ai-mw), one alert per source -> target pair

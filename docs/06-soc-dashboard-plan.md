@@ -796,7 +796,7 @@ win-target flagged in `lab.json` (`"demo": {"ssh_user": "labadmin", "group": "re
 - ~~Decide about the laptop's own SSH logins to kali tripping "SSH scan".~~ **Decided 2026-12-19:** let only laptop -> kali SSH pass
   (sid 9000002 in `configs/ai-mw/suricata/local.rules`, see `docs/08-suricata.md`).
 - ~~The 12 coverage tests (snapshot `before-coverage-tests` first), then update the layer file and redeploy it.~~
-  All 14 tests done 2026-12-17/18; layer file updated. **Still open:** copy the updated `tests/attack-navigator-layer.json` to `~/soc-console/attack-layer.json` on ai-mw, so the MITRE page shows all 14 tests.
+  All 14 tests done 2026-12-17/18; layer file updated. ~~**Still open:** copy the updated layer file to ai-mw~~ **Done 2026-12-20:** copied (28 techniques, same sha256 `e57700af4e3dbac0...` on both sides; old one kept as `attack-layer.json.bak-2026-12-20`).
 - **Later:** give every Splunk alarm a `mitre` field; quieten the post-quantum SSH notice; Caldera keeps a new agent
   per start (could pin one with `-paw`).
 
@@ -832,6 +832,47 @@ To look at some day: the 3 "AI failed to answer".
   `inputs.conf.bak-2026-12-19`.
 - Result: **78 reports** from 2026-11-25 to 2026-12-19, each under its own day; `ai.severity`, `ai.decision`,
   `safety_changes{}` come out as fields (card #56 shows both code corrections).
-- **To fix:** the report's own `host` field clashes with Splunk's `host` (= ai-mw, the sender), so `host` has
-  two values. Plan: `EVAL-alert_host = spath(_raw, "host")` in the props, then a restart.
-- A full live-logs panel with filters for host, user and event type (the Overview shows recent events only)
+- ~~**To fix:** the report's own `host` field clashes with Splunk's `host`~~ **Fixed 2026-12-20** (no restart, only
+  `http://192.168.50.30:8000/en-GB/debug/refresh` - note: Splunk Web is http and en-GB):
+  - `EVAL-alert_host = spath(_raw, "host")` = the machine the alarm was about. Tested by hand first.
+  - It did nothing at first: the app had **no `metadata/local.meta`**, so its search-time settings only worked
+    inside the app itself, not in the Search app (btool showed the line WAS loaded). Added `[] export = system`.
+  - Sharing the app switched on `KV_MODE = json` too, which ADDED the report's host to Splunk's host: every report
+    counted twice. Turned `KV_MODE = json` off - not enough, because Splunk's built-in JSON reader
+    (`AUTO_KV_JSON = true`, system default) does the same. Added `EVAL-host = mvindex(host, 0)` (keep the first
+    value = the sender), tested by hand first. AI fields (`ai.decision` etc.) still come out.
+  - Result: `index=ai_reports | stats count by alert_host, host` -> win-target 67, kali 8, null 3, host always
+    ai-mw (78). "null" = alarms that had no host. **In index=ai_reports search by `alert_host`.**
+- ~~A full live-logs panel with filters for host, user and event type~~ **built 2026-12-20** (see below)
+
+### Live logs page (2026-12-20)
+New page `/logs` (lines icon in the side menu, under Hunt). `console/logs.py` + `console/logs.js`.
+- Newest events from sysmon, wineventlog and suricata, newest first, refreshed every 15 s, with a Pause button.
+  Rows that were not there at the last refresh light up for a moment.
+- Filters: **event type** (fixed list: program started, network connection, DNS, file, registry, logon,
+  account change, PowerShell script, Suricata alert, all Suricata), **host** (dropdown of hosts Splunk saw in
+  24 h, asked every 5 minutes with `tstats`), **user** (letters/digits/._-$ only, matched in `User`,
+  `TargetUserName` and `SubjectUserName`), time 5 min / 15 min / 1 h, 50 or 100 rows.
+- Same rule as Hunt: the console builds the search from checked pieces and shows the exact search it sent.
+- Kind to Splunk's 3-search limit: the page skips a refresh while the last one is still running and stops
+  asking while the tab is hidden; the server answers the same question from a 10-second memory and runs only
+  one live-logs search at a time.
+- One "What happened" column: command line, DNS name, file, registry key, script text (first 300 characters),
+  or for Suricata the alert name / website + `source -> destination:port`.
+- Tests: `console/test_logs.py` (10). Checked in a browser with fake Splunk data before deploying.
+- **Live 2026-12-20 02:50:** rows arrive, filters work; a `whoami` run on win-target showed up straight away (Program started, win-target).
+
+## Leftovers closed 2026-12-20
+- Phase 1 checklist: all five items ticked (`docs/01-vm-setup.md`), snapshot `before-coverage-tests` confirmed.
+- T1562.001 test time found (02:04:51, card #50 at 02:10:03).
+- win-target snapshots: `after-privacy-cleanup` taken and checked, `before-privacy-cleanup` deleted.
+- Layer file copied to the console (28 techniques).
+- T1033 times now `YYYY-MM-DD HH:MM:SS` (card #64).
+- T1087 renamed to `T1087 Discovery burst` (triage app knows both names; playbook rewritten; card #66).
+
+## Noticed 2026-12-20, for later
+- Card #62 "Suricata network alert on siem": "kali downloaded a file from siem" at 03:31:55 - not explained yet
+  (only pings ran then). Its advice pointed at Sysmon on kali, which has none.
+- Alarms that sum events up with `stats` (T1033, T1087 ...) send no `_time`, so the triage app uses the moment it
+  received them: their "time to detect" on the Numbers card is too short. Fix idea: send `first_seen` as the event time.
+

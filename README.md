@@ -71,21 +71,21 @@ flowchart LR
   - [x] Silent-host alarm re-test (log sender stopped on win-target), 19 Dec 2026: fired at 02:15 (Splunk Triggered Alert)
   - [x] Root cause of win-target's silent forwarder: a start-up race, fixed by delayed start (2 Dec); no blind start since (checked 19 Dec)
   - [x] Silent-host alarm v2 (19 Dec 2026): now reaches Discord through the triage app (card #61), pause cut from 2 hours to 30 minutes
-- [ ] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
+- [x] **Phase 6:** a custom SOC dashboard - built as its own web app, the **SOC Console** (see docs/06-soc-dashboard-plan.md)
   - [x] Login, HTTPS, status bar (ALL SYSTEMS ONLINE only when every check passes), Admin panel behind a password re-check
   - [x] Overview with a live lab map: click a machine for a 3D card with its details and a network-card (MAC) watchdog
   - [x] Alerts with the AI verdict and the decision taken in Discord, Cases from IRIS, Hosts, IP lookup, Hunt (Sysmon, Windows logs and Suricata)
   - [x] A floating AI assistant with short memory, read-only
   - [x] **Demo button** (12 Dec 2026): one click deploys the Caldera agent on win-target and runs an approved attack plan, with live progress and a Stop button. Admin only, allow-lists only, a locked one-job key on win-target, every click recorded. First runs set off all three expected alarms
   - [x] **MITRE ATT&CK page** (12 Dec 2026): the coverage as the ATT&CK matrix, plus an automatic live layer (alarms and Sysmon technique tags, last 7 days) that lists possible blind spots
-  - Still planned from the original list below: live logs, detection health and time to detect, AI quality
+  - All built by 20 Dec 2026 (live logs was the last one), including the original list below:
   - Alerts per day by severity, top alerts, and which detections are too noisy
   - Time to detect: from the attack to the alert
   - AI decisions (Close, Escalate, Need more data) and how often the code safety rules had to overrule the AI
   - Detection coverage: which MITRE ATT&CK techniques were tested, caught or missed
   - Health: is every virtual computer still sending logs? A silent computer is suspicious
   - The AI reports are sent back into Splunk so they can be charted next to the alerts
-  - A live logs panel: the latest events from every virtual computer, with filters for host, user and event type
+  - A live logs panel: the latest events from every virtual computer, with filters for host, user and event type (built and live 20 Dec 2026, see docs/06-soc-dashboard-plan.md)
   - An IP lookup tab: every outside IP address the lab talked to, with the host, first and last time seen and number of connections
     - A **Check** button next to each IP asks the triage app whether the address is known to be bad (the lookup itself is built and tested: see docs/03-ai-analyst.md)
     - It checks my own local blocklist first (free public lists such as abuse.ch, saved in the lab database), so it works offline

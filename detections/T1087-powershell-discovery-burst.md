@@ -61,6 +61,18 @@ watched PowerShell (gap 1 in `tests/coverage-map.md`). The saved alert keeps its
 `T1087 PowerShell discovery burst` (Splunk cannot rename in place); only the search and the description
 changed. Same schedule, time range, trigger, throttle and action as version 1.
 
+**Renamed 2026-12-20 to `T1087 Discovery burst`** (Splunk: Clone with the new name, then disable the old one).
+The triage app knows both names (`middleware/main.py`, ALERT_RULES); the playbook now says PowerShell, cmd,
+WMIC and built-in tools, so the AI no longer writes "used PowerShell" for wmic-from-cmd bursts (card #59).
+Test card #63 (saved test alarm, new name): playbook found, new wording used. **Slip during the rename:** the new
+alarm's search box got the `| rest` check search by mistake, so card #65 (04:10) arrived "on None" with the
+alarm's own settings as its facts - and with the old alarm already disabled, nothing watched for discovery for
+about 20 minutes. Found by reading the raw alarm file on ai-mw (`~/triage-app/alerts/20261220-041002.json`).
+Fixed 04:2x by copying the search from the old (disabled) alarm. Lesson: after cloning, check the search text,
+not only the schedule and actions.
+**Live after the fix:** card #66 at the 04:30 run, "T1087 Discovery burst on win-target", Medium / Need more data,
+`whoami` + `tasklist` + `ipconfig` over SSH (parent OpenSSH/PowerShell), no card under the old name.
+
 **New description:** `One host did 2+ kinds of discovery, or 10+ discovery commands, in 10 minutes
 (PowerShell, cmd, WMIC and built-in tools)`
 

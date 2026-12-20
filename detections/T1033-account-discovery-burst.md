@@ -62,8 +62,10 @@ index=sysmon EventCode=1
 | eval tool=if(tool="net1.exe", "net.exe", tool)
 | stats dc(tool) AS different_tools, values(tool) AS tools, values(CommandLine) AS commands, count, min(_time) AS first_seen, max(_time) AS last_seen BY host, User
 | where different_tools >= 2
-| convert ctime(first_seen) ctime(last_seen)
+| eval first_seen=strftime(first_seen, "%Y-%m-%d %H:%M:%S"), last_seen=strftime(last_seen, "%Y-%m-%d %H:%M:%S")
 ```
+(2026-12-20: the last line was `| convert ctime(first_seen) ctime(last_seen)`, which wrote US-style times such as
+`12/19/2026 01:46:18.417` on card #60. Now the same format as every other alarm. Same results, only the time format changed. Hand test 2026-12-20 03:53: `whoami; net user` -> 1 row, 2 tools, 3 events, `first_seen 2026-12-20 03:53:04`. **Live:** card #64 at the 04:00 run, Medium / Need more data, time written `2026-12-20 03:53:04`.)
 
 **First automatic trigger:** 2026-11-23 21:40 CET, Medium, per result.
 

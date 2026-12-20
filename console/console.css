@@ -482,3 +482,16 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .st-wide{flex:0 0 58%}
 .st-track{flex:1;height:7px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
 .st-fill{display:block;height:100%;background:var(--accent);border-radius:4px}
+
+/* Live logs page (Phase 6) */
+.chip.live{color:var(--accent)}
+.chip.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--accent);margin-right:7px;vertical-align:1px;animation:lgpulse 1.6s ease-in-out infinite}
+@keyframes lgpulse{50%{opacity:.25}}
+.logs-table td{vertical-align:top}
+.logs-table td.nowrap{white-space:nowrap}
+.logs-table td.path{word-break:break-all;max-width:620px}
+.logs-table tr.lg-suricata td:nth-child(3){color:#e3b341}
+.logs-table tr.fresh td{animation:lgfresh 4s ease-out}
+@keyframes lgfresh{from{background:rgba(63,185,160,.22)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.chip.live::before,.logs-table tr.fresh td{animation:none}}

@@ -1,0 +1,5 @@
+# Location on the VM: /opt/splunk/etc/apps/soclab_ai_reports/metadata/local.meta  (added 2026-12-20)
+# Share this app's settings with every app, so search-time settings (EVAL-alert_host, KV_MODE) also work in
+# the normal Search app. Without this file they only worked inside soclab_ai_reports itself.
+[]
+export = system

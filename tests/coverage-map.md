@@ -62,8 +62,8 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
 | 14 | T1490 Inhibit System Recovery (`vssadmin delete shadows`) | Impact | a ransomware warning sign | Sysmon 1 (also covers wmic/wbadmin/bcdedit variants) | **new: T1490 Inhibit system recovery** | ✅ caught 2026-12-18, card #54, first try. win-target reported no shadow copies existed (Windows 10 Home restriction) - the ATTEMPT was still caught. See T1490-1. |
 
 ## Before the first test
-- [ ] win-target snapshot `before-coverage-tests` (needed before tests 5-14, which change Windows settings).
-      **Not recorded whether it was taken.** Tests 5-14 are done; take or confirm a clean snapshot before any re-test.
+- [x] win-target snapshot `before-coverage-tests` (needed before tests 5-14, which change Windows settings).
+      **Confirmed 2026-12-20** with `vmrun listSnapshots`: it exists as `17/12 before-coverage-tests`.
 - [x] Atomic Red Team installed: `C:\AtomicRedTeam\invoke-atomicredteam\Invoke-AtomicRedTeam.psd1` and
       `C:\AtomicRedTeam\atomics` exist. It is not in PSModulePath (loaded by the profile), so over SSH
       import it by path each session.
@@ -98,3 +98,6 @@ not tested). To view it: open https://mitre-attack.github.io/attack-navigator/ -
    (Plain-web PowerShell downloads are also caught by Suricata v3, card #45.)
 8. ~~**Privacy before any demo:** win-target showed a personal Microsoft account and a personal email as Registered Owner.~~
    **Done 2026-12-18:** the personal account was removed (with its folder and 3 OneDrive tasks) and Registered Owner set to `SOC Lab`.
+   **Snapshot tidy 2026-12-20:** new clean snapshot `after-privacy-cleanup` taken (checked: only lab accounts,
+   Registered Owner `SOC Lab`), then the old `before-privacy-cleanup` deleted. win-target now has `Zero Baseline`,
+   `17/12 before-coverage-tests`, `after-privacy-cleanup`.

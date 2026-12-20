@@ -20,6 +20,7 @@ from ask import ask as ask_ai, forget as forget_chat, history as chat_history, n
 from cases import get_cases
 from isolation import get_decisions
 from hunt import run as run_hunt
+import logs as live_logs
 from iplookup import lookup, recent_lookups
 from overview import get_overview
 from status import get_status
@@ -116,6 +117,7 @@ OVERVIEW_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -284,6 +286,7 @@ ALERTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -400,6 +403,7 @@ IP_PAGE = """<div class="shell">
   <a class="on" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -502,6 +506,7 @@ HUNT_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="on" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -622,6 +627,61 @@ HUNT_PAGE = """<div class="shell">
 <script src="/static/bubble.js"></script>
 <script src="/static/demo.js"></script>"""
 
+
+# Live logs page: built from the Hunt page so the rail, top bar, chat bubble and Demo stay the same.
+_hunt_top, _hunt_rest = HUNT_PAGE.split('  <div class="alertwrap">', 1)
+_hunt_bot = _hunt_rest[_hunt_rest.index('<div class="bot" id="bot">'):]
+LOGS_PAGE = (_hunt_top
+    .replace('class="on" href="/hunt"', 'class="" href="/hunt"')
+    .replace('class="" href="/logs"', 'class="on" href="/logs"')
+    .replace('<span class="chip">Account: <b>svc_console (read-only)</b></span>',
+             '<span class="chip live" id="l-live">Live - every 15 s</span>')
+    .replace('<span class="chip">Can read: <b>sysmon, wineventlog, _internal</b></span>',
+             '<span class="chip">Sources: <b>sysmon + wineventlog + suricata</b></span>')
+    .replace('<span class="chip">Can change: <b>nothing</b></span>',
+             '<span class="chip">Account: <b>read-only</b></span>')
+    + """  <div class="alertwrap">
+    <section class="card">
+      <h2>Live logs <span class="note" id="l-note"></span></h2>
+      <form id="l-form" class="huntform">
+        <label>Event type
+          <select id="l-type"><option value="all">Everything</option></select></label>
+        <label>Host
+          <select id="l-host"><option value="">all hosts</option></select></label>
+        <label>User <input type="text" id="l-user" placeholder="labadmin" maxlength="64" autocomplete="off"></label>
+        <label>Time
+          <select id="l-range">
+            <option value="5m">last 5 minutes</option>
+            <option value="15m" selected>last 15 minutes</option>
+            <option value="1h">last hour</option>
+          </select></label>
+        <label>Rows
+          <select id="l-limit">
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select></label>
+        <button type="submit">Apply</button>
+        <button type="button" id="l-pause" class="iconbtn">Pause</button>
+        <span class="muted" id="l-state"></span>
+      </form>
+      <div class="scroll">
+        <table class="events logs-table">
+          <thead><tr><th>Time</th><th>Host</th><th>What kind</th><th>User</th><th>What happened</th></tr></thead>
+          <tbody id="l-body"></tbody>
+        </table>
+      </div>
+      <div class="spl"><span class="k">The search that was sent to Splunk</span>
+        <code id="l-spl">waiting for the first answer</code></div>
+      <p class="later">Newest first. New rows light up for a moment. The page skips a refresh while the last
+        one is still running, and stops asking while the tab is hidden, so it never uses up Splunk's
+        3-search limit. Need older events or an IP filter? Use the Hunt page.</p>
+    </section>
+  </div>
+
+</div>
+</div>
+""" + _hunt_bot.replace('/static/hunt.js', '/static/logs.js'))
+
 CASES_PAGE = """<div class="shell">
 <nav class="rail">
   <div class="logo">S</div>
@@ -631,6 +691,7 @@ CASES_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -725,6 +786,7 @@ HOSTS_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="on" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -822,6 +884,7 @@ MITRE_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="on" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -920,6 +983,7 @@ ADMIN_PAGE = """<div class="shell">
   <a class="" href="/ip-lookup" title="IP lookup"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></a>
   <a class="" href="/hosts" title="Hosts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".7"/><circle cx="7" cy="17" r=".7"/></svg></a>
   <a class="" href="/hunt" title="Hunt"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></a>
+  <a class="" href="/logs" title="Live logs"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/><circle cx="19" cy="18" r="1.2"/></svg></a>
   <a class="" href="/mitre" title="MITRE ATT&amp;CK coverage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg></a>
   <a class="" href="#" data-open-demo title="Demo - launch a simulated attack (Admin only)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></a>
   <div class="spacer"></div>
@@ -1215,6 +1279,28 @@ def api_hunt(request: Request, index: str = Form("both"), range: str = Form("24h
         return JSONResponse({"error": "login required"}, status_code=401)
     return run_hunt({"index": index, "range": range, "host": host, "ip": ip,
                      "code": code, "keyword": keyword, "limit": limit})
+
+
+@app.get("/logs")
+def logs_page(request: Request):
+    if not logged_in(request):
+        return RedirectResponse("/login", status_code=303)
+    return page("SOC Console - Live logs", LOGS_PAGE, with_status=True)
+
+
+@app.get("/api/logs/choices")
+def api_logs_choices(request: Request):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return live_logs.choices()
+
+
+@app.post("/api/logs")
+def api_logs(request: Request, type: str = Form("all"), host: str = Form(""), user: str = Form(""),
+             range: str = Form("15m"), limit: str = Form("50")):
+    if not logged_in(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return live_logs.run({"type": type, "host": host, "user": user, "range": range, "limit": limit})
 
 
 @app.get("/ip-lookup")
@@ -1534,6 +1620,7 @@ STATIC_FILES = {"status.js": "application/javascript",
                 "alerts.js": "application/javascript",
                 "iplookup.js": "application/javascript",
                 "hunt.js": "application/javascript",
+                "logs.js": "application/javascript",
                 "bubble.js": "application/javascript",
                 "cases.js": "application/javascript",
                 "hosts.js": "application/javascript",
