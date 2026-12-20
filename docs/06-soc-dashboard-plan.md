@@ -884,7 +884,10 @@ New page `/logs` (lines icon in the side menu, under Hunt). `console/logs.py` + 
   (`middleware/main.py`: `send_to_iris` always runs; no AI answer -> IRIS alert "NO AI TRIAGE. A HUMAN MUST LOOK",
   severity = the alarm's minimum, decision Need more data, the raw facts, tag `no-ai-triage`; status stays
   "failed" so the Numbers card still counts it; failed cards are retried at start; "on unknown host" instead of
-  "on None"). 4 new tests, 32 pass. Was: The report says "AI failed", IRIS is marked
+  "on None"). 4 new tests, 32 pass. **Live 05:51:** at restart the app sent the 4 never-seen AI failures as
+  cards #69-#72 - **all four were Suricata alarms** (3 old ones "on kali": 1 "Server disconnected", 2 "timed out";
+  #72 = tonight's 05:30 time-out). So the 3 "AI failed to answer" on the Numbers card were the over-long Suricata
+  playbook all along (now 5.1 KB). Was: The report says "AI failed", IRIS is marked
   "skipped", Discord gets nothing - a real alarm would vanish silently. Likely the 3 "AI failed to answer" on the
   Numbers card. Fix: on AI failure still create the IRIS alert / Discord card ("AI failed - a human must look").
 - ai-mw memory is tight (7 GB, model 5.6 GB, 229 MB free, swap in use): consider more RAM for ai-mw, a longer
