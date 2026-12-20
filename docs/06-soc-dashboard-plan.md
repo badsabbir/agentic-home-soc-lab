@@ -917,6 +917,8 @@ New page `/detections` (pulse icon under Live logs). `console/health.py` + `heal
   `2026-12-20 04:30:02.591 CET` (space), the code only read `2026-12-20T04:30:02` (T) and skipped every other row
   **silently**. Fixed: both forms read; rows that arrive but cannot be read now give "cannot tell", never "0 runs".
   Lesson: fake test data must be copied from a REAL line (the T form came from my own fake data).
+- **Live 06:30:** all alarms Healthy, old T1087 + "test with secret" Retired, Detections light green,
+  ALL SYSTEMS ONLINE.
 
 ## "Show the logs around this" (2026-12-20)
 Alerts drawer button -> Hunt, filled in and run: 15 minutes either side of the alarm's event time (the `time:`
