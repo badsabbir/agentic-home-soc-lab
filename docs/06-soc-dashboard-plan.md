@@ -880,7 +880,11 @@ New page `/logs` (lines icon in the side menu, under Hunt). `console/logs.py` + 
   - Second fix: the whole playbook rewritten shorter (**5.1 KB**), every rule kept, sections Scan / Download /
     C2 / Other, "use ONLY the section that matches kind". Replay of the same alarm -> **card #67** in ~2 minutes:
     "kali pinged siem once (rule GPL ICMP PING *NIX)".
-- **IMPORTANT, to fix before the demo: an AI failure sends NO card.** The report says "AI failed", IRIS is marked
+- ~~**IMPORTANT, to fix before the demo: an AI failure sends NO card.**~~ **Fixed in code 2026-12-20**
+  (`middleware/main.py`: `send_to_iris` always runs; no AI answer -> IRIS alert "NO AI TRIAGE. A HUMAN MUST LOOK",
+  severity = the alarm's minimum, decision Need more data, the raw facts, tag `no-ai-triage`; status stays
+  "failed" so the Numbers card still counts it; failed cards are retried at start; "on unknown host" instead of
+  "on None"). 4 new tests, 32 pass. Was: The report says "AI failed", IRIS is marked
   "skipped", Discord gets nothing - a real alarm would vanish silently. Likely the 3 "AI failed to answer" on the
   Numbers card. Fix: on AI failure still create the IRIS alert / Discord card ("AI failed - a human must look").
 - ai-mw memory is tight (7 GB, model 5.6 GB, 229 MB free, swap in use): consider more RAM for ai-mw, a longer

@@ -219,7 +219,7 @@ def not_in_iris_yet() -> list:
     """Finished alerts whose IRIS alert failed or never got sent (e.g. IRIS was down)."""
     with db() as connection:
         rows = connection.execute(
-            "SELECT stamp FROM alerts WHERE status = 'done' AND iris_alert_id IS NULL "
+            "SELECT stamp FROM alerts WHERE status IN ('done', 'failed') AND iris_alert_id IS NULL "
             "AND (iris_status IS NULL OR iris_status = 'failed') ORDER BY stamp")
         return [row["stamp"] for row in rows]
 
@@ -567,8 +567,9 @@ def triage_alert(stamp: str) -> None:
                severity=report.get("ai", {}).get("severity"),
                decision=report.get("ai", {}).get("decision", report.get("decision")),
                note=report["status"])
-    if status == "done" and rule is not None:
-        send_to_iris(stamp)
+    # Every alarm reaches IRIS (and so Discord), also when the AI failed or there is no playbook:
+    # an alarm that only lives in a report file is an alarm nobody sees (fixed 2026-12-20).
+    send_to_iris(stamp)
 
 
 # ---------------------------------------------------------------- DFIR-IRIS
@@ -600,26 +601,53 @@ def iris_description(report: dict) -> str:
     return "\n".join(lines)
 
 
+def no_ai_description(report: dict, payload: dict) -> str:
+    """For an alarm the AI did not triage (it failed, timed out, or there is no playbook): the same lines the
+    Discord bot reads (Summary / AI decision / Recommended next step), plus the raw facts for the analyst."""
+    try:
+        facts = build_facts(payload)
+    except Exception:   # never let a bad payload hide the alarm
+        facts = json.dumps(payload.get("result", {}))[:2000]
+    return "\n".join([
+        "NO AI TRIAGE. A HUMAN MUST LOOK AT THIS ALARM.", "",
+        f"Summary: Splunk alarm '{report['alert']}' fired on {report.get('host') or 'an unknown host'}, "
+        f"but the AI gave no answer ({report.get('status', 'unknown reason')}).", "",
+        f"AI severity: {report['no_ai_severity']} (the alarm's minimum: no AI answer)",
+        "AI decision: Need more data (no AI answer)", "",
+        "Recommended next step: Triage it by hand: read the facts below, open the alarm in Splunk, "
+        "and follow its playbook.", "",
+        "Facts from Splunk:", facts,
+    ])
+
+
 def send_to_iris(stamp: str) -> None:
     """Create an IRIS alert from a finished report. Failure is recorded and retried at next start."""
     if not (IRIS_URL and IRIS_API_KEY):
         return
     report = json.loads((REPORTS_DIR / f"{stamp}.json").read_text())
-    if "ai" not in report:  # no playbook or AI failed: nothing for IRIS
-        with db() as connection:
-            connection.execute("UPDATE alerts SET iris_status = 'skipped' WHERE stamp = ?", (stamp,))
-        return
     payload = json.loads((ALERTS_DIR / f"{stamp}.json").read_text())
+    if "ai" in report:
+        description = iris_description(report)
+        severity = report["ai"]["severity"]
+        tags = ["ai-triage", *report["ai"]["mitre"]]
+        status = "done"
+    else:   # AI failed or no playbook: still an alarm a human must see
+        rule = ALERT_RULES.get(report["alert"]) or {}
+        report["no_ai_severity"] = rule.get("min_severity", "Medium")
+        description = no_ai_description(report, payload)
+        severity = report["no_ai_severity"]
+        tags = ["no-ai-triage"]
+        status = "failed"
     body = {
-        "alert_title": f"{report['alert']} on {report['host']}",
-        "alert_description": iris_description(report),
+        "alert_title": f"{report['alert']} on {report.get('host') or 'unknown host'}",
+        "alert_description": description,
         "alert_source": "Splunk + local AI triage",
         "alert_source_ref": stamp,
         "alert_source_event_time": event_time(payload),
-        "alert_severity_id": IRIS_SEVERITY[report["ai"]["severity"]],
+        "alert_severity_id": IRIS_SEVERITY.get(severity, IRIS_SEVERITY["Medium"]),
         "alert_status_id": IRIS_STATUS_NEW,
         "alert_customer_id": IRIS_CUSTOMER_ID,
-        "alert_tags": ",".join(["ai-triage", *report["ai"]["mitre"]]),
+        "alert_tags": ",".join(tags),
         "alert_source_content": {"splunk_alert": payload, "ai_report": report},
     }
     trusted = ssl.create_default_context(cafile=IRIS_CERT)
@@ -628,6 +656,6 @@ def send_to_iris(stamp: str) -> None:
                            headers={"Authorization": f"Bearer {IRIS_API_KEY}"})
         reply.raise_for_status()
         alert_id = reply.json()["data"]["alert_id"]
-        set_status(stamp, "done", iris_status="sent", iris_alert_id=alert_id)
+        set_status(stamp, status, iris_status="sent", iris_alert_id=alert_id)
     except (httpx.HTTPError, KeyError, ValueError) as error:
-        set_status(stamp, "done", iris_status="failed", note=f"IRIS failed: {error}")
+        set_status(stamp, status, iris_status="failed", note=f"IRIS failed: {error}")

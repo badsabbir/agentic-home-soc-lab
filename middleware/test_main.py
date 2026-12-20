@@ -223,3 +223,76 @@ def test_one_https_download_among_several_is_enough_for_high(app_module):
     result = {"where_from": ["plain web (HTTP), inside the lab", "secure web (HTTPS), inside the lab"]}
     changes = app_module.apply_alert_rules(DOWNLOAD, report, result)
     assert report["severity"] == "High" and len(changes) == 1
+
+
+# ---------------------------------------------------------------- an alarm without an AI answer is still seen
+# (2026-12-20: before this, an AI time-out or a missing playbook sent NO card - the alarm vanished silently)
+
+@pytest.fixture
+def fake_iris(app_module, monkeypatch):
+    """IRIS switched on, but every call goes to a list instead of the network."""
+    sent = []
+    monkeypatch.setattr(app_module, "IRIS_URL", "https://iris.test")
+    monkeypatch.setattr(app_module, "IRIS_API_KEY", "k")
+    monkeypatch.setattr(app_module.ssl, "create_default_context", lambda **kw: None)
+
+    class Reply:
+        def raise_for_status(self): pass
+        def json(self): return {"data": {"alert_id": 100 + len(sent)}}
+
+    def post(url, json=None, **kw):
+        sent.append(json)
+        return Reply()
+    monkeypatch.setattr(app_module.httpx, "post", post)
+    return sent
+
+
+def _send(app_module, alert):
+    with TestClient(app_module.app) as client:
+        reply = client.post(f"/webhook/splunk?token={SECRET}", json=alert)
+        app_module.work_queue.join()
+    return reply.json()["saved_as"].split("/")[-1].removesuffix(".json")
+
+
+def _row(app_module, stamp):
+    with app_module.db() as connection:
+        return dict(connection.execute("SELECT * FROM alerts WHERE stamp = ?", (stamp,)).fetchone())
+
+
+def test_ai_time_out_still_makes_a_card(app_module, fake_iris, monkeypatch):
+    def slow(playbook, facts):
+        raise httpx.ReadTimeout("timed out")
+    monkeypatch.setattr(app_module, "ask_ai", slow)
+    stamp = _send(app_module, T1033_ALERT)
+    assert len(fake_iris) == 1
+    card = fake_iris[0]
+    assert card["alert_title"] == "T1033 Account discovery burst on win-target"
+    assert card["alert_severity_id"] == app_module.IRIS_SEVERITY["Medium"]     # T1033's minimum
+    assert "NO AI TRIAGE. A HUMAN MUST LOOK" in card["alert_description"]
+    assert "AI decision: Need more data" in card["alert_description"]
+    assert "Summary: Splunk alarm 'T1033 Account discovery burst' fired on win-target" in card["alert_description"]
+    assert "timed out" in card["alert_description"] and "host: win-target" in card["alert_description"]
+    assert card["alert_tags"] == "no-ai-triage"
+    row = _row(app_module, stamp)
+    assert row["status"] == "failed" and row["iris_status"] == "sent"       # still counted as an AI failure
+
+
+def test_alarm_without_playbook_still_makes_a_card(app_module, fake_iris):
+    _send(app_module, {"search_name": "Something new", "result": {}})
+    assert len(fake_iris) == 1
+    assert fake_iris[0]["alert_title"] == "Something new on unknown host"
+    assert "no playbook" in fake_iris[0]["alert_description"]
+
+
+def test_normal_report_card_is_unchanged(app_module, fake_iris):
+    _send(app_module, T1033_ALERT)
+    assert fake_iris[0]["alert_description"].startswith("AI TRIAGE SUGGESTION. A HUMAN DECIDES.")
+    assert "ai-triage" in fake_iris[0]["alert_tags"]
+
+
+def test_failed_alarm_whose_card_failed_is_retried_at_start(app_module, monkeypatch):
+    def slow(playbook, facts):
+        raise httpx.ReadTimeout("timed out")
+    monkeypatch.setattr(app_module, "ask_ai", slow)
+    stamp = _send(app_module, T1033_ALERT)          # IRIS is off here: no card was sent
+    assert stamp in app_module.not_in_iris_yet()
