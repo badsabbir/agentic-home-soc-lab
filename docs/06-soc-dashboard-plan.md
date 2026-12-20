@@ -926,5 +926,9 @@ line in the facts, else the received time), index "everything". win-target -> it
 machine -> its lab.json IP (Suricata stores all its events under ai-mw, so host=siem would find nothing);
 unknown host -> time only. Hunt's new `around` value must parse as `YYYY-MM-DD HH:MM:SS` and becomes fixed
 `earliest=<epoch> latest=<epoch>` (ai-mw's local time, the same clock the triage app writes). Tests:
-`console/test_hunt.py` (12). Browser check: card #67's ping found from the drawer. Live check: still to do.
+`console/test_hunt.py` (14). Browser check: card #67's ping found from the drawer.
+- **Live 06:38 (card #59, 19 Dec 01:46:18):** the button opened Hunt correctly, but `head 100` kept only the
+  window's LAST minute (Windows 5379 noise at 02:00:58) and hid the moment. Fixed: around-mode keeps the 100
+  events **closest** to the moment, in time order (`eval distance=abs(_time-moment) | sort 0 distance | head |
+  sort 0 _time`). Proved in Splunk first: 01:46:03-01:46:19 incl. `whoami.exe` and the `cmd /c wmic ...` chain.
 
