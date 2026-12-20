@@ -510,3 +510,5 @@ button.avatar:hover,button.avatar:focus-visible,button.avatar[aria-expanded="tru
 .d-pill.d-retired{background:rgba(110,118,129,.18);color:var(--muted)}
 .det-table tr.d-retired td{opacity:.55}
 .det-table td.nowrap{white-space:nowrap}
+/* "Show the logs around this" in the Alerts drawer (2026-12-20) */
+a.jump-link{margin-right:10px}

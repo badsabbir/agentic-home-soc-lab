@@ -64,6 +64,8 @@
     [["index", "h-index"], ["range", "h-range"], ["host", "h-host"], ["ip", "h-ip"],
      ["code", "h-code"], ["keyword", "h-keyword"], ["limit", "h-limit"]
     ].forEach(function (pair) { body.append(pair[0], value(pair[1])); });
+    // "Show the logs around this" (Alerts drawer): the chosen moment, checked again by the console
+    if (value("h-range") === "around") { body.append("around", aroundMoment); }
 
     fetch("/api/hunt", { method: "POST", body: body, cache: "no-store" })
       .then(function (reply) {
@@ -87,6 +89,23 @@
     event.preventDefault();
     search();
   });
+
+  // Came from an alarm (/hunt?around=...&host=...|ip=...): +-15 minutes around that moment. The console
+  // checks every value again, so the link can only fill the form, never change what is allowed.
+  var aroundMoment = "";
+  var from = new URLSearchParams(window.location.search);
+  if (from.get("around")) {
+    aroundMoment = from.get("around").slice(0, 19);
+    var option = document.getElementById("h-around-opt");
+    option.textContent = "15 min either side of " + aroundMoment;
+    option.hidden = false;
+    document.getElementById("h-range").value = "around";
+    document.getElementById("h-index").value = "everything";
+    document.getElementById("h-host").value = (from.get("host") || "").slice(0, 64);
+    document.getElementById("h-ip").value = (from.get("ip") || "").slice(0, 45);
+    window.history.replaceState(null, "", "/hunt");
+    search();
+  }
 
   // Came from the search box at the top of any page (/hunt?keyword=...): fill it in and search.
   // Then tidy the address bar, so the word does not stay in the link.

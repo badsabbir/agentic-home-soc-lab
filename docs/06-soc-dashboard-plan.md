@@ -908,3 +908,11 @@ New page `/detections` (pulse icon under Live logs). `console/health.py` + `heal
 - Bug caught in the browser test: `main.py` has a `/health` function called `health`, which hid the module
   -> imported as `detection_health`. Tests: `console/test_health.py` (15). Live check: still to do.
 
+## "Show the logs around this" (2026-12-20)
+Alerts drawer button -> Hunt, filled in and run: 15 minutes either side of the alarm's event time (the `time:`
+line in the facts, else the received time), index "everything". win-target -> its host name; any other lab
+machine -> its lab.json IP (Suricata stores all its events under ai-mw, so host=siem would find nothing);
+unknown host -> time only. Hunt's new `around` value must parse as `YYYY-MM-DD HH:MM:SS` and becomes fixed
+`earliest=<epoch> latest=<epoch>` (ai-mw's local time, the same clock the triage app writes). Tests:
+`console/test_hunt.py` (12). Browser check: card #67's ping found from the drawer. Live check: still to do.
+

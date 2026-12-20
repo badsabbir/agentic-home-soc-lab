@@ -147,6 +147,15 @@
             + (decided.by ? ", by " + decided.by : "") + (decided.at ? ", at " + decided.at : "")
             + ". This is the last decision recorded by the bot, not a live reading of the host."));
         }
+        if (detail.jump) {
+          // "Show the logs around this": opens Hunt, filled in, 15 minutes either side of the event
+          var go = el("a", "iris-link jump-link", "Show the logs around this (15 min either side)");
+          var q = new URLSearchParams({ around: detail.jump.around });
+          if (detail.jump.host) { q.set("host", detail.jump.host); }
+          if (detail.jump.ip) { q.set("ip", detail.jump.ip); }
+          go.href = "/hunt?" + q.toString();
+          body.appendChild(go);
+        }
         if (detail.iris_link) {
           var link = el("a", "iris-link", "Open IRIS alert " + detail.iris_id);
           link.href = detail.iris_link;

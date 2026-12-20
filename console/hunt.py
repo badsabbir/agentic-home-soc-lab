@@ -9,6 +9,8 @@ passed to Splunk as-is. The console BUILDS the search from checked pieces:
   event code digits only
   keyword    quotes and backslashes removed, then wrapped in quotes
   range      one of a fixed list
+  around     (2026-12-20) a moment as YYYY-MM-DD HH:MM:SS, parsed by Python -> fixed start/end 15 minutes
+             either side (used by the Alerts drawer's "Show the logs around this"); replaces range
   limit      one of a fixed list
 
 The search is then shown to the analyst exactly as it was sent, so the page teaches SPL instead of
@@ -17,6 +19,7 @@ anything in Splunk (proved in Part 1: creating a user came back HTTP 403).
 """
 import ipaddress
 import re
+import time
 from datetime import datetime
 
 from status import splunk_search
@@ -28,6 +31,7 @@ INDEXES = {"sysmon": "sysmon", "wineventlog": "wineventlog",
            "everything": "(index=sysmon OR index=wineventlog OR index=suricata)"}
 RANGES = {"15m": "-15m", "1h": "-1h", "4h": "-4h", "24h": "-24h", "7d": "-7d"}
 LIMITS = {"50": 50, "100": 100, "200": 200}
+AROUND_SECONDS = 15 * 60
 HOST_OK = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 CODE_OK = re.compile(r"^[0-9]{1,5}$")
 COLUMNS = ["_time", "index", "host", "EventCode", "User", "Image", "CommandLine",
@@ -42,9 +46,19 @@ def build(form):
     index = INDEXES.get(form.get("index") or "both")
     if index is None:
         return None, "Unknown index."
-    window = RANGES.get(form.get("range") or "24h")
-    if window is None:
-        return None, "Unknown time range."
+    around = (form.get("around") or "").strip()
+    if around:
+        try:
+            moment = datetime.strptime(around, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None, "That is not a date and time (expected 2026-12-20 04:20:38)."
+        middle = int(time.mktime(moment.timetuple()))
+        when = f"earliest={middle - AROUND_SECONDS} latest={middle + AROUND_SECONDS}"
+    else:
+        window = RANGES.get(form.get("range") or "24h")
+        if window is None:
+            return None, "Unknown time range."
+        when = f"earliest={window}"
     limit = LIMITS.get(str(form.get("limit") or "100"))
     if limit is None:
         return None, "Unknown result limit."
@@ -79,7 +93,7 @@ def build(form):
             return None, "That keyword was only quotes or backslashes."
         parts.append(f'"{cleaned}"')
 
-    search = ("search " + " ".join(parts) + f" earliest={window}"
+    search = ("search " + " ".join(parts) + f" {when}"
               f" | head {limit} | table " + ", ".join(COLUMNS))
     return search, None
 

@@ -564,6 +564,7 @@ HUNT_PAGE = """<div class="shell">
             <option value="4h">last 4 hours</option>
             <option value="24h" selected>last 24 hours</option>
             <option value="7d">last 7 days</option>
+            <option value="around" id="h-around-opt" hidden></option>
           </select></label>
         <label>Host <input type="text" id="h-host" placeholder="win-target" autocomplete="off"></label>
         <label>IP address <input type="text" id="h-ip" placeholder="192.168.50.50" autocomplete="off"></label>
@@ -1317,11 +1318,11 @@ def hunt_page(request: Request):
 @app.post("/api/hunt")
 def api_hunt(request: Request, index: str = Form("both"), range: str = Form("24h"),
              host: str = Form(""), ip: str = Form(""), code: str = Form(""), keyword: str = Form(""),
-             limit: str = Form("100")):
+             limit: str = Form("100"), around: str = Form("")):
     if not logged_in(request):
         return JSONResponse({"error": "login required"}, status_code=401)
     return run_hunt({"index": index, "range": range, "host": host, "ip": ip,
-                     "code": code, "keyword": keyword, "limit": limit})
+                     "code": code, "keyword": keyword, "limit": limit, "around": around})
 
 
 @app.get("/logs")

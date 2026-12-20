@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import lab
 from status import IRIS_HOST
 
 TRIAGE_DIR = Path("/home/sabbir/triage-app")
@@ -97,6 +98,29 @@ def summary():
     return counts
 
 
+EVENT_TIME = re.compile(r"^time: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})", re.MULTILINE)
+
+
+def jump(host, facts, stamp):
+    """Where "Show the logs around this" points (2026-12-20): the event time from the facts (else the moment the
+    triage app received it), and how to find the machine's logs. win-target's own logs carry its host name;
+    every other lab machine is found by its IP, because Suricata stores all its events under ai-mw.
+    Only values from lab.json leave this function; the report's text never does."""
+    found = EVENT_TIME.search(facts or "")
+    if found:
+        around = found.group(1)
+    else:
+        moment = datetime.strptime(stamp, "%Y%m%d-%H%M%S")
+        around = moment.strftime("%Y-%m-%d %H:%M:%S")
+    machine = lab.machine(str(host or "").strip().lower())
+    link = {"around": around, "host": None, "ip": None, "index": "everything"}
+    if machine and machine.get("logs_as"):
+        link["host"] = machine["logs_as"]
+    elif machine:
+        link["ip"] = machine["ip"]
+    return link
+
+
 def report_for(stamp):
     """One alert's full AI report. The stamp is checked twice: it must look like a stamp AND exist
     in the database, so nobody can ask the console for another file on the disk."""
@@ -123,6 +147,9 @@ def report_for(stamp):
                             "recommendation": ai.get("recommendation"),
                             "safety_changes": report.get("safety_changes") or [],
                             "pipeline_status": report.get("status")}
+        detail["jump"] = jump(detail.get("host"), report.get("facts_sent_to_ai"), stamp)
+    if "jump" not in detail:
+        detail["jump"] = jump(detail.get("host"), "", stamp)
     return detail
 
 
