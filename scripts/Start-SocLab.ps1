@@ -32,6 +32,10 @@
   Do not open the SSH terminals at the end. (Normally, when ALL SYSTEMS ONLINE, one
   Windows Terminal window opens with one tab per VM, already logged in over SSH.)
 
+.PARAMETER Demo
+  For the final demo recording (docs/09-final-demo.md): a title at the start, no SSH terminals, and at the
+  end ONLY the SOC Console and Discord are opened (not Splunk, IRIS and Caldera).
+
 .EXAMPLE
   .\Start-SocLab.ps1              # start everything, check everything
   .\Start-SocLab.ps1 -CheckOnly   # only check (safe to run any time)
@@ -40,8 +44,10 @@
 param(
     [switch]$CheckOnly,
     [switch]$NoBrowser,
-    [switch]$NoTerminals
+    [switch]$NoTerminals,
+    [switch]$Demo
 )
+if ($Demo) { $NoTerminals = $true }     # a clean screen for the recording
 
 # ---------------------------------------------------------------- lab settings
 # Start order matters: siem first, so it is ready to receive logs from the others.
@@ -69,6 +75,11 @@ $Pages = @(
     'https://192.168.50.40'        # DFIR-IRIS
     'http://192.168.50.50:8888'    # Caldera
     'https://192.168.50.20:8080'   # SOC Console (HTTPS, own certificate)
+)
+# Demo mode (final demo recording): only what the analyst needs on screen. "discord://" opens the Discord app.
+$DemoPages = @(
+    'https://192.168.50.20:8080'   # SOC Console
+    'discord://'                   # Discord app
 )
 
 # ---------------------------------------------------------------- helpers
@@ -163,6 +174,12 @@ $logDir = Join-Path $PSScriptRoot 'logs'
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 $logFile = Join-Path $logDir ('startup-{0:yyyy-MM-dd_HH-mm}.log' -f (Get-Date))
 Start-Transcript -Path $logFile | Out-Null
+if ($Demo) {
+    Clear-Host
+    Write-Host ''
+    Write-Host '   AGENTIC HOME SOC LAB   ' -ForegroundColor Black -BackgroundColor Cyan
+    Write-Host '   5 machines: siem, ai-mw, case-bot, win-target, kali - waking up and checking every service'
+}
 
 # ---------------------------------------------------------------- 1. start the VMs
 # Run vmrun with a HARD time limit, like Invoke-Ssh, so one VM that hangs can never freeze the
@@ -507,7 +524,15 @@ if ($problems.Count -eq 0) {
     foreach ($p in $problems) { Write-Host "   - $($p.Check): $($p.Detail)" -ForegroundColor Red }
 }
 
-if (-not $NoBrowser) {
+if ($Demo) {
+    Write-Host ''
+    Write-Host '   AGENTIC HOME SOC LAB - READY   ' -ForegroundColor Black -BackgroundColor Cyan
+    if (-not $NoBrowser) {
+        foreach ($page in $DemoPages) {
+            try { Start-Process $page } catch { Write-Host "  could not open $page ($($_.Exception.Message))" -ForegroundColor Yellow }
+        }
+    }
+} elseif (-not $NoBrowser) {
     foreach ($page in $Pages) { Start-Process $page }
 }
 
