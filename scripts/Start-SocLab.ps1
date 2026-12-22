@@ -527,11 +527,7 @@ if ($problems.Count -eq 0) {
 if ($Demo) {
     Write-Host ''
     Write-Host '   AGENTIC HOME SOC LAB - READY   ' -ForegroundColor Black -BackgroundColor Cyan
-    if (-not $NoBrowser) {
-        foreach ($page in $DemoPages) {
-            try { Start-Process $page } catch { Write-Host "  could not open $page ($($_.Exception.Message))" -ForegroundColor Yellow }
-        }
-    }
+    # nothing opens yet: in demo mode everything opens together after the key press (below)
 } elseif (-not $NoBrowser) {
     foreach ($page in $Pages) { Start-Process $page }
 }
@@ -569,8 +565,14 @@ if ($problems.Count -eq 0 -and -not $NoTerminals) { Open-LabTerminals }
 if ($Demo) {
     if ($problems.Count -eq 0) {
         Write-Host ''
-        Write-Host '   Press any key to open the SSH terminals...' -ForegroundColor Cyan
+        Write-Host '   Press any key to open the SOC Console, Discord and the SSH terminals...' -ForegroundColor Cyan
         [void][System.Console]::ReadKey($true)
+        # everything together (Sabbir's correction 2026-12-22): SOC Console, Discord, then the terminals
+        if (-not $NoBrowser) {
+            foreach ($page in $DemoPages) {
+                try { Start-Process $page } catch { Write-Host "  could not open $page ($($_.Exception.Message))" -ForegroundColor Yellow }
+            }
+        }
         Open-LabTerminals
     } else {
         Write-Host ''
