@@ -103,6 +103,11 @@ with db() as setup:
             decided_by  TEXT,
             decided_at  TEXT
         )""")
+    # 2026-12-22: which machine an "Isolate" click cut off, so a Release can see whether OTHER cards still
+    # hold the same machine (Sabbir's rule: every isolation must be cleared before the machine is released).
+    columns = [row[1] for row in setup.execute("PRAGMA table_info(posted)")]
+    if "host" not in columns:
+        setup.execute("ALTER TABLE posted ADD COLUMN host TEXT")
 
 
 def already_posted(alert_id: int) -> bool:
@@ -121,10 +126,21 @@ def decision_of(alert_id: int):
         return connection.execute("SELECT * FROM posted WHERE alert_id = ?", (alert_id,)).fetchone()
 
 
-def record_decision(alert_id: int, decision: str, user: str) -> None:
+def record_decision(alert_id: int, decision: str, user: str, host: str = None) -> None:
     with db() as connection:
         connection.execute("UPDATE posted SET decision = ?, decided_by = ?, decided_at = ? WHERE alert_id = ?",
                            (decision, user, now(), alert_id))
+        if host:
+            connection.execute("UPDATE posted SET host = ? WHERE alert_id = ?", (host, alert_id))
+
+
+def still_holding(host: str, alert_id: int) -> list:
+    """The OTHER cards that isolated this machine and are not released yet."""
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT alert_id FROM posted WHERE host = ? AND alert_id != ? AND decision IN ('isolated', 'isolating')"
+            " ORDER BY alert_id", (host, alert_id)).fetchall()
+    return [row["alert_id"] for row in rows]
 
 
 # ---------------------------------------------------------------- IRIS
@@ -527,7 +543,7 @@ class SocBot(discord.Client):
 
         # Mark the decision NOW, before the slow IRIS/SSH work, so a repeat click a few seconds
         # later is stopped by the "already decided" check (and does not open a second case).
-        record_decision(alert_id, "isolating", who)
+        record_decision(alert_id, "isolating", who, host=host)
 
         # 1. Open the IRIS case first: whatever happens next, a human has a case to follow up.
         try:
@@ -547,7 +563,7 @@ class SocBot(discord.Client):
         result = f"{host}: isolate -> {answer}; status -> {status}"
         await self.audit("isolate", alert_id, who, "ISOLATED (checked)" if isolated else "FAILED",
                          host=host, detail=result, case=case_text)
-        record_decision(alert_id, "isolated" if isolated else "isolation failed", who)
+        record_decision(alert_id, "isolated" if isolated else "isolation failed", who, host=host)
 
         try:
             await iris_call("POST", f"/alerts/update/{alert_id}", json={
@@ -570,6 +586,25 @@ class SocBot(discord.Client):
         ip = ISOLATION_HOSTS.get(host)
         if ip is None:
             await interaction.edit_original_response(content=f"Can't release '{host}': not on the allow list.", view=None)
+            return
+        # Every isolation must be cleared (2026-12-22): if other cards still hold this machine, clear only
+        # this card and leave the machine isolated. "cleared" is not "released", so the SOC Console's map
+        # keeps showing the machine as isolated.
+        holders = still_holding(host, alert_id)
+        if holders:
+            cards = ", ".join(f"#{number}" for number in holders)
+            record_decision(alert_id, "cleared", who)
+            await self.audit("release", alert_id, who, "CLEARED (machine stays isolated)", host=host, held_by=cards)
+            try:
+                await iris_call("POST", f"/alerts/update/{alert_id}", json={
+                    "alert_note": f"Cleared at {now()} by {interaction.user}; {host} stays isolated (held by {cards})."})
+            except Exception as error:
+                log(f"could not write the clear to IRIS alert #{alert_id}: {error}")
+            await interaction.edit_original_response(
+                content=f"{host} stays ISOLATED: still held by card {cards}. Release that card too to free it.",
+                view=None)
+            await self.mark_message(alert_id, f"Cleared by {interaction.user} at {now()}: "
+                                              f"{host} still isolated (held by {cards})")
             return
         answer = await run_on_host(ip, "release")
         status = await run_on_host(ip, "status")

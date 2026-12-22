@@ -150,3 +150,69 @@ def test_audit_file_is_json_lines(bot_module):
     records = [json.loads(line) for line in lines]
     assert [r["action"] for r in records] == ["dismiss", "isolate"]
     assert records[1]["host"] == "win-target"
+
+
+# ---------------------------------------------------------------- every isolation must be cleared (2026-12-22)
+# Sabbir's rule: a machine isolated from several cards stays isolated until EVERY one of those cards is released.
+
+def release_world(bot_module, monkeypatch, isolated_cards):
+    """A fake bot, IRIS and win-target. Returns (client, commands sent to win-target, card texts, replies)."""
+    commands, marks, replies = [], [], []
+    for number, card in enumerate(isolated_cards):
+        bot_module.remember(card, 1000 + number)
+        bot_module.record_decision(card, "isolated", "badsabbir", host="win-target")
+
+    async def iris_call(method, path, **kw):
+        if method == "GET":
+            return {"alerts": [{"alert_title": "T1087 Discovery burst on win-target", "alert_source_content": {}}]}
+        return {}
+
+    async def run_on_host(ip, command):
+        commands.append(command)
+        return {"release": "RELEASED", "status": "NOT-ISOLATED"}.get(command, "?")
+    monkeypatch.setattr(bot_module, "iris_call", iris_call)
+    monkeypatch.setattr(bot_module, "run_on_host", run_on_host)
+
+    client = bot_module.SocBot.__new__(bot_module.SocBot)
+
+    async def audit(action, alert_id, who, result, **extra): pass
+
+    async def mark_message(alert_id, text, view=None): marks.append((alert_id, text))
+    client.audit, client.mark_message = audit, mark_message
+    return client, commands, marks, replies
+
+
+def interaction_for(replies):
+    async def edit_original_response(content=None, **kw): replies.append(content)
+    return SimpleNamespace(user="badsabbir", edit_original_response=edit_original_response)
+
+
+def test_release_with_another_card_still_holding_keeps_the_machine_isolated(bot_module, monkeypatch):
+    client, commands, marks, replies = release_world(bot_module, monkeypatch, [71, 72])
+    asyncio.run(bot_module.SocBot.release(client, interaction_for(replies), 71, "badsabbir"))
+    assert commands == []                                    # nothing was sent to win-target
+    assert bot_module.decision_of(71)["decision"] == "cleared"
+    assert "stays ISOLATED" in replies[0] and "#72" in replies[0]
+    assert "still isolated" in marks[0][1] and "#72" in marks[0][1]
+
+
+def test_releasing_the_last_card_really_releases_the_machine(bot_module, monkeypatch):
+    client, commands, marks, replies = release_world(bot_module, monkeypatch, [71, 72])
+    asyncio.run(bot_module.SocBot.release(client, interaction_for(replies), 71, "badsabbir"))
+    asyncio.run(bot_module.SocBot.release(client, interaction_for(replies), 72, "badsabbir"))
+    assert commands == ["release", "status"]
+    assert bot_module.decision_of(72)["decision"] == "released"
+    assert "released (checked)" in replies[-1]
+
+
+def test_one_isolated_card_releases_straight_away_as_before(bot_module, monkeypatch):
+    client, commands, marks, replies = release_world(bot_module, monkeypatch, [71])
+    asyncio.run(bot_module.SocBot.release(client, interaction_for(replies), 71, "badsabbir"))
+    assert commands == ["release", "status"] and "released (checked)" in replies[0]
+
+
+def test_a_cleared_card_can_not_be_released_twice(bot_module, monkeypatch):
+    client, commands, marks, replies = release_world(bot_module, monkeypatch, [71, 72])
+    asyncio.run(bot_module.SocBot.release(client, interaction_for(replies), 71, "badsabbir"))
+    sent, _ = click(bot_module, user(OWNER), "release:71")
+    assert sent[0] == "This host is not isolated by the bot."

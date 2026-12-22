@@ -370,3 +370,14 @@ Implemented in `bot/bot.py`:
 - `set_card_working()` is wrapped in try/except: it is only visual, the real protection stays the busy lock plus the early "isolating" decision.
 
 So there is nothing left to tap twice. The "Already working…" and "Already decided…" replies remain as a safety net rather than something the analyst normally sees.
+
+## 2026-12-22 - Every isolation must be cleared
+Found in the final-demo rehearsal: the Demo attack makes several cards for win-target, and each card has its own
+Isolate / Release. Before: Release on ONE card freed the machine while another card still said "Isolated".
+Now (Sabbir's rule): the bot remembers which machine each Isolate cut off (new `host` column in `posted`, added
+by itself at start). Release first looks for OTHER cards still holding that machine:
+- others still holding -> this card becomes **"cleared"**, nothing is sent to win-target, the reply says
+  "win-target stays ISOLATED: still held by card #72", the card shows "Cleared by ... (held by #72)";
+- the last card -> the real release, checked as before ("released (checked)").
+"cleared" is not "released", so the SOC Console's map keeps showing the machine as isolated until the last one.
+Tests: 4 new in `bot/test_bot.py` (18 pass).
