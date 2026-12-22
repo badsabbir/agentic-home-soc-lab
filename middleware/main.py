@@ -432,6 +432,9 @@ def ask_ai(playbook: str, facts: str) -> dict:
         "format": REPORT_SCHEMA,
         "stream": False,
         "options": {"temperature": 0},
+        # 2026-12-22: stay loaded 30 minutes, not Ollama's default 5. Cold, the model first loads from disk
+        # (3 min 32 s); warm it answers in about 1 minute. ai-mw has the room since its memory went to 9.5 GB.
+        "keep_alive": "30m",
     }
     reply = httpx.post(f"{OLLAMA_URL}/api/generate", json=request_body, timeout=300)
     reply.raise_for_status()

@@ -296,3 +296,23 @@ def test_failed_alarm_whose_card_failed_is_retried_at_start(app_module, monkeypa
     monkeypatch.setattr(app_module, "ask_ai", slow)
     stamp = _send(app_module, T1033_ALERT)          # IRIS is off here: no card was sent
     assert stamp in app_module.not_in_iris_yet()
+
+
+# ---------------------------------------------------------------- the AI stays loaded (final demo, 2026-12-22)
+
+def test_ai_request_keeps_the_model_loaded_for_30_minutes(app_module, monkeypatch):
+    """Cold, the model loads from disk first (3 min 32 s on 2026-12-22); warm it answers in about 1 minute.
+    Every request asks Ollama to keep it loaded for 30 minutes instead of its default 5."""
+    sent = {}
+
+    class Reply:
+        def raise_for_status(self): pass
+        def json(self): return {"response": "{}"}
+
+    def post(url, json=None, timeout=None):
+        sent.update(json)
+        return Reply()
+    monkeypatch.setattr(app_module, "AI_BACKEND", "ollama")
+    monkeypatch.setattr(app_module.httpx, "post", post)
+    app_module.ask_ai("# playbook", "Alert: test")
+    assert sent["keep_alive"] == "30m" and sent["model"] == "llama3.1:8b"

@@ -76,6 +76,11 @@ $Pages = @(
     'http://192.168.50.50:8888'    # Caldera
     'https://192.168.50.20:8080'   # SOC Console (HTTPS, own certificate)
 )
+# Demo mode: ask Ollama on ai-mw to load the model and keep it 30 minutes (no prompt = load only).
+$WarmAiScript = @'
+curl --silent --max-time 140 http://127.0.0.1:11434/api/generate -d '{"model":"llama3.1:8b","keep_alive":"30m"}' > /dev/null && echo WARM || echo COLD
+'@
+
 # Demo mode (final demo recording): only what the analyst needs on screen. "discord://" opens the Discord app.
 $DemoPages = @(
     'https://192.168.50.20:8080'   # SOC Console
@@ -524,6 +529,15 @@ if ($problems.Count -eq 0) {
     foreach ($p in $problems) { Write-Host "   - $($p.Check): $($p.Detail)" -ForegroundColor Red }
 }
 
+if ($Demo -and $problems.Count -eq 0) {
+    # Final demo: load the AI model now and keep it ready for 30 minutes, so the first alarm on camera gets its
+    # card in about 1 minute instead of 3-4 (2026-12-22: cold 3 min 32 s, warm 62 s). A "load only" request:
+    # no prompt, the AI answers nothing.
+    Write-Step 'Warming up the local AI (loads the model and keeps it ready for 30 minutes)'
+    $warm = Invoke-LabScript 'ai' $WarmAiScript -TimeoutSec 150
+    if ($warm -eq 'WARM') { Write-Host '  the local AI is loaded and ready' -ForegroundColor Green }
+    else { Write-Host '  could not warm up the AI (the first alarm will take 3-4 minutes)' -ForegroundColor Yellow }
+}
 if ($Demo) {
     Write-Host ''
     Write-Host '   AGENTIC HOME SOC LAB - READY   ' -ForegroundColor Black -BackgroundColor Cyan
