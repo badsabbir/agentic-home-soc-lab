@@ -381,3 +381,5 @@ by itself at start). Release first looks for OTHER cards still holding that mach
 - the last card -> the real release, checked as before ("released (checked)").
 "cleared" is not "released", so the SOC Console's map keeps showing the machine as isolated until the last one.
 Tests: 4 new in `bot/test_bot.py` (18 pass).
+**Live 2026-12-22 04:50:** two T1087 test cards on win-target, both isolated; Release on the first -> "win-target
+stays ISOLATED: still held by card #..."; Release on the second -> released (checked). Works.
