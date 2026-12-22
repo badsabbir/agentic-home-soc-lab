@@ -33,8 +33,9 @@
   Windows Terminal window opens with one tab per VM, already logged in over SSH.)
 
 .PARAMETER Demo
-  For the final demo recording (docs/09-final-demo.md): a title at the start, no SSH terminals, and at the
-  end ONLY the SOC Console and Discord are opened (not Splunk, IRIS and Caldera).
+  For the final demo recording (docs/09-final-demo.md): a title at the start, the local AI warmed up, and at
+  READY one key press opens everything together: the SOC Console, Splunk, IRIS, Caldera, Discord and the
+  SSH terminals.
 
 .EXAMPLE
   .\Start-SocLab.ps1              # start everything, check everything
@@ -81,11 +82,9 @@ $WarmAiScript = @'
 curl --silent --max-time 140 http://127.0.0.1:11434/api/generate -d '{"model":"llama3.1:8b","keep_alive":"30m"}' > /dev/null && echo WARM || echo COLD
 '@
 
-# Demo mode (final demo recording): only what the analyst needs on screen. "discord://" opens the Discord app.
-$DemoPages = @(
-    'https://192.168.50.20:8080'   # SOC Console
-    'discord://'                   # Discord app
-)
+# Demo mode (final demo recording): EVERYTHING opens together after the key press (Sabbir, 2026-12-22):
+# the SOC Console first, then Splunk, IRIS and Caldera, then the Discord app ("discord://").
+$DemoPages = @('https://192.168.50.20:8080') + @($Pages | Where-Object { $_ -ne 'https://192.168.50.20:8080' }) + @('discord://')
 
 # ---------------------------------------------------------------- helpers
 function Write-Step([string]$Text) { Write-Host "`n== $Text" -ForegroundColor Cyan }
@@ -579,7 +578,7 @@ if ($problems.Count -eq 0 -and -not $NoTerminals) { Open-LabTerminals }
 if ($Demo) {
     if ($problems.Count -eq 0) {
         Write-Host ''
-        Write-Host '   Press any key to open the SOC Console, Discord and the SSH terminals...' -ForegroundColor Cyan
+        Write-Host '   Press any key to open the SOC Console, Splunk, IRIS, Caldera, Discord and the SSH terminals...' -ForegroundColor Cyan
         [void][System.Console]::ReadKey($true)
         # everything together (Sabbir's correction 2026-12-22): SOC Console, Discord, then the terminals
         if (-not $NoBrowser) {
