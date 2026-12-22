@@ -536,8 +536,8 @@ if ($Demo) {
     foreach ($page in $Pages) { Start-Process $page }
 }
 
-# Only when everything is online: one terminal per VM, already logged in over SSH (key, no password).
-if ($problems.Count -eq 0 -and -not $NoTerminals) {
+# One terminal per VM, already logged in over SSH (key, no password), plus one for the laptop.
+function Open-LabTerminals {
     Write-Step 'Opening an SSH terminal for each VM'
     $repoDir = Split-Path -Path $PSScriptRoot -Parent       # the laptop tab starts in the repo folder
     $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
@@ -559,6 +559,24 @@ if ($problems.Count -eq 0 -and -not $NoTerminals) {
         }
         Start-Process -FilePath 'powershell.exe' -WorkingDirectory $repoDir -ArgumentList '-NoExit', '-Command', "`$Host.UI.RawUI.WindowTitle = 'laptop'"
         Write-Host '  opened one PowerShell window per VM + one for the laptop'
+    }
+}
+
+# Only when everything is online.
+if ($problems.Count -eq 0 -and -not $NoTerminals) { Open-LabTerminals }
+
+# Demo mode (final demo recording): the presenter opens the "control room" with one key press.
+if ($Demo) {
+    if ($problems.Count -eq 0) {
+        Write-Host ''
+        Write-Host '   Press any key to open the SSH terminals...' -ForegroundColor Cyan
+        [void][System.Console]::ReadKey($true)
+        Open-LabTerminals
+    } else {
+        Write-Host ''
+        Write-Host '   Not everything is online, so no terminals. Read the problems above.' -ForegroundColor Yellow
+        Write-Host '   Press any key to close this window...'
+        [void][System.Console]::ReadKey($true)
     }
 }
 
