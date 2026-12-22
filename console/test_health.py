@@ -164,3 +164,30 @@ def test_rows_whose_times_cannot_be_read_are_never_shown_as_zero_runs(fresh, mon
     data = health.get_health(force=True)
     assert data["problem"] and "time" in data["problem"]
     assert health.status_light()[0] == "unknown"
+
+
+def _at(name, hh_mm, every=10, count=1):
+    """Runs of one alarm ENDING at today's hh:mm, every `every` minutes, going back."""
+    end = NOW.replace(hour=int(hh_mm[:2]), minute=int(hh_mm[3:]))
+    return [{"_time": (end - timedelta(minutes=i * every)).strftime("%Y-%m-%d %H:%M:%S.000 CET"),
+             "savedsearch_name": name, "status": "success", "result_count": "0", "suppressed": "0",
+             "alert_actions": ""} for i in range(count)]
+
+
+def test_lab_switched_off_is_not_silent_alarms():
+    """Live 2026-12-22: lab stopped 03:39, started again; at 04:08 the page said 15 silent until the 04:10 runs.
+    A gap where NO alarm ran = Splunk was off: count each alarm's wait from when Splunk came back."""
+    now = NOW.replace(hour=4, minute=8)
+    runs = (_at("Every 10", "03:30", 10, 12)          # last run before the shutdown
+            + _at("Every 5", "03:35", 5, 20)           # also before the shutdown ...
+            + _at("Every 5", "04:05", 5, 1))           # ... and back at 04:05 (Splunk came back)
+    rows = health.assess(runs, {}, now)
+    ten = row(rows, "Every 10")
+    assert ten["state"] == "ok" and "came back at 04:05" in ten["why"]
+    assert row(rows, "Every 5")["state"] == "ok"
+
+
+def test_alarm_that_never_runs_after_splunk_came_back_still_turns_red():
+    now = NOW.replace(hour=4, minute=45)
+    runs = _at("Every 10", "03:30", 10, 12) + _at("Every 5", "04:40", 5, 8)    # Splunk back at 04:05
+    assert row(health.assess(runs, {}, now), "Every 10")["state"] == "silent"

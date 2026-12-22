@@ -86,6 +86,15 @@ def assess(runs, cards, now):
             continue
         by_name.setdefault(run.get("savedsearch_name") or "?", []).append((moment, run))
 
+    # When was Splunk itself off? A gap longer than FLOOR in which NO alarm ran at all = Splunk (or the whole
+    # lab) was switched off. Alarms that last ran before it are judged from the moment Splunk came back, not
+    # from their last run before the shutdown (live 2026-12-22: 15 "silent" after a lab restart until 04:10).
+    every_run = sorted(moment for items in by_name.values() for moment, _ in items)
+    came_back = None
+    for before, after in zip(every_run, every_run[1:]):
+        if after - before > FLOOR:
+            came_back = after
+
     rows = []
     for name, items in by_name.items():
         items.sort(key=lambda pair: pair[0], reverse=True)
@@ -100,6 +109,13 @@ def assess(runs, cards, now):
             state, why = "retired", "switched off on purpose"
         elif last.get("status") != "success":
             state, why = "silent", f"last run: {last.get('status') or 'no status'}"
+        elif came_back and last_time < came_back:
+            back = came_back.strftime("%H:%M")
+            if now - came_back > allowed:
+                minutes = int((now - came_back).total_seconds() // 60)
+                state, why = "silent", f"no run since Splunk came back at {back} ({minutes} min)"
+            else:
+                state, why = "ok", f"waiting for its first run since Splunk came back at {back}"
         elif now - last_time > allowed:
             minutes = int((now - last_time).total_seconds() // 60)
             state, why = "silent", f"no run for {minutes} min (allowed {int(allowed.total_seconds() // 60)})"
